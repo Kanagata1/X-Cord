@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title description">
+  <title id="title">X-Cord</title>
+  <desc id="description">A violet and blue banner with the X-Cord mark and an abstract desktop chat interface.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#111326"/>
+      <stop offset=".55" stop-color="#191936"/>
+      <stop offset="1" stop-color="#292053"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#8062ff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#8062ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x2="1" y2="1">
+      <stop stop-color="#d8b5ff"/>
+      <stop offset="1" stop-color="#796cff"/>
+    </linearGradient>
+    <linearGradient id="window" x2="1" y2="1">
+      <stop stop-color="#272845"/>
+      <stop offset="1" stop-color="#16172e"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#a9a4ff" stroke-opacity=".09"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="420" rx="22"/></clipPath>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#background)" d="M0 0h1200v420H0z"/>
+    <ellipse cx="980" cy="210" rx="430" ry="310" fill="url(#glow)"/>
+    <path fill="url(#grid)" d="M0 0h1200v420H0z"/>
+    <g fill="none" stroke="#a99aff" stroke-opacity=".19">
+      <path d="m850-40 390 390M910-40l390 390M970-40l390 390M1030-40l390 390"/>
+      <path d="m-60 350 140 140m-95-155 140 140m-95-155 140 140"/>
+    </g>
+    <g transform="translate(68 72)">
+      <rect width="62" height="62" rx="17" fill="#353057" stroke="#a99bff" stroke-opacity=".75"/>
+      <path d="M13 21l8-8 29 29-8 8z" fill="#a9caff"/>
+      <path d="m42 13 8 8-29 29-8-8z" fill="url(#accent)"/>
+    </g>
+    <g font-family="Segoe UI, Inter, Arial, sans-serif">
+      <text x="64" y="215" font-size="82" font-weight="700" letter-spacing="-5" fill="#f6f4ff">X-Cord</text>
+      <text x="69" y="255" font-size="23" font-weight="500" fill="#c6c2e6">A desktop Discord client</text>
+      <text x="69" y="292" font-size="16" fill="#a5a1c8">Rust  ·  egui  ·  WebAssembly</text>
+      <rect x="69" y="326" width="166" height="32" rx="16" fill="#36315b" stroke="#776cb8"/>
+      <text x="152" y="347" text-anchor="middle" font-size="13" font-weight="600" letter-spacing="1.2" fill="#e1d8ff">OPEN PROJECT</text>
+    </g>
+    <g transform="translate(636 53)">
+      <rect x="8" y="17" width="499" height="316" rx="23" fill="#08091b" opacity=".8" filter="url(#shadow)"/>
+      <rect width="499" height="316" rx="20" fill="url(#window)" stroke="#8580c1" stroke-opacity=".8"/>
+      <path d="M1 42h497" stroke="#65618f" stroke-opacity=".65"/>
+      <g fill="#8076b9"><circle cx="19" cy="21" r="4"/><circle cx="33" cy="21" r="4"/><circle cx="47" cy="21" r="4"/></g>
+      <rect x="188" y="14" width="124" height="13" rx="6.5" fill="#414064"/>
+      <path d="M51 43v272M169 43v272" stroke="#575378" stroke-opacity=".7"/>
+      <g fill="#57517e">
+        <rect x="12" y="56" width="27" height="27" rx="9"/>
+        <rect x="12" y="94" width="27" height="27" rx="9"/>
+        <rect x="12" y="132" width="27" height="27" rx="9"/>
+        <rect x="12" y="170" width="27" height="27" rx="9"/>
+      </g>
+      <rect x="12" y="94" width="27" height="27" rx="9" fill="#9278ff"/>
+      <g fill="#67638b">
+        <rect x="65" y="61" width="81" height="8" rx="4"/>
+        <rect x="74" y="91" width="69" height="7" rx="3.5"/>
+        <rect x="74" y="114" width="56" height="7" rx="3.5"/>
+        <rect x="74" y="160" width="70" height="7" rx="3.5"/>
+        <rect x="74" y="182" width="51" height="7" rx="3.5"/>
+      </g>
+      <rect x="60" y="128" width="100" height="24" rx="6" fill="#51478b"/>
+      <rect x="74" y="136" width="67" height="7" rx="3.5" fill="#c7b9ff"/>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#d9d5f7">
+        <text x="185" y="67"># general</text>
+      </g>
+      <path d="M170 79h328" stroke="#575378" stroke-opacity=".7"/>
+      <g>
+        <circle cx="193" cy="108" r="13" fill="#9179f7"/>
+        <circle cx="193" cy="166" r="13" fill="#72b4d7"/>
+        <circle cx="193" cy="224" r="13" fill="#b08add"/>
+        <g fill="#bcb5ed"><rect x="216" y="97" width="62" height="7" rx="3.5"/><rect x="216" y="155" width="73" height="7" rx="3.5"/><rect x="216" y="213" width="52" height="7" rx="3.5"/></g>
+        <g fill="#68668a"><rect x="216" y="112" width="226" height="6" rx="3"/><rect x="216" y="124" width="159" height="6" rx="3"/><rect x="216" y="170" width="188" height="6" rx="3"/><rect x="216" y="182" width="233" height="6" rx="3"/><rect x="216" y="228" width="167" height="6" rx="3"/></g>
+      </g>
+      <rect x="182" y="267" width="303" height="34" rx="10" fill="#343450" stroke="#58547a"/>
+      <path d="M196 284h12m-6-6v12" stroke="#a8a0d7" stroke-width="2" stroke-linecap="round"/>
+      <rect x="219" y="281" width="105" height="6" rx="3" fill="#777399"/>
+    </g>
+    <path d="M0 419h1200" stroke="#9184f2" stroke-opacity=".55"/>
+  </g>
+</svg>

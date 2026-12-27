@@ -1,63 +1,106 @@
+<div align="center">
+
+<img src=".github/assets/x-cord-hero.svg" alt="X-Cord — настольный клиент Discord" width="100%">
+
 # X-Cord
 
-Неофициальный настольный клиент Discord на Rust. Интерфейс построен на egui, сетевой обмен разделён на HTTP API, Gateway и голосовой транспорт.
+**Настольный клиент Discord на Rust**
+
+Сообщения, звонки, темы и расширения в интерфейсе на egui.
+
+[![Rust](https://img.shields.io/badge/Rust-1.100.1-DEA584?style=flat-square&logo=rust&logoColor=white)](rust-toolchain.toml)
+[![Windows](https://img.shields.io/badge/Windows-Build-0078D4?style=flat-square&logo=windows&logoColor=white)](#windows)
+[![WebAssembly](https://img.shields.io/badge/Extensions-WebAssembly-654FF0?style=flat-square&logo=webassembly&logoColor=white)](#development)
+[![GitHub](https://img.shields.io/badge/Source-GitHub-24292F?style=flat-square&logo=github&logoColor=white)](https://github.com/Kanagata1/X-Cord)
+
+**[Возможности](#features) · [Сборка](#windows) · [Архитектура](#architecture) · [Разработка](#development)**
+
+</div>
+
+---
+
+<a name="features"></a>
 
 ## Возможности
 
-- Личные сообщения, серверы, каналы, ветки, реакции, вложения и поиск.
-- Голосовые каналы и звонки, камера и демонстрация экрана. Доступность захвата и кодеков зависит от ОС и оборудования.
-- Настройка внешнего вида, горячих клавиш, уведомлений и аудиоустройств.
-- Локальный кеш и хранение настроек в SQLite.
-- Темы и плагины WebAssembly с объявляемыми разрешениями.
-- Локализация интерфейса, включая русский язык.
+| | |
+| :--- | :--- |
+| **Сообщения**<br>Личные сообщения, каналы, ветки, реакции, вложения и поиск. | **Голос и видео**<br>Звонки, голосовые каналы, камера и демонстрация экрана. |
+| **Настройка интерфейса**<br>Темы, горячие клавиши, уведомления и выбор аудиоустройств. | **Расширения**<br>Плагины WebAssembly с объявляемыми разрешениями и SDK на Rust. |
+| **Локальное хранение**<br>Кеш и настройки с использованием SQLite. | **Локализация**<br>Интерфейс на русском и других языках. |
 
-Проект не связан с Discord. Использование стороннего клиента может подпадать под ограничения правил сервиса. Не публикуйте токены, пароли и файлы сессий.
+> X-Cord — неофициальный клиент, не связанный с Discord. Возможности захвата экрана и камеры зависят от ОС и оборудования. Использование стороннего клиента может подпадать под ограничения правил сервиса. Не публикуйте токены, пароли и файлы сессий.
+
+---
+
+<a name="windows"></a>
 
 ## Сборка на Windows
 
-Понадобятся Git, Rust через rustup, Visual Studio 2022 Build Tools с C++ и Windows SDK. Для нативных зависимостей также нужны CMake, Ninja, LLVM/libclang и NASM. Скрипт использует инструменты из `.build-tools`, если они там установлены.
+Для сборки нужны Git, rustup, Visual Studio 2022 Build Tools с C++ и Windows SDK. Нативные зависимости также используют CMake, Ninja, LLVM/libclang и NASM. Скрипт проверяет локальную папку `.build-tools` для дополнительных инструментов.
 
-Версия Rust закреплена в `rust-toolchain.toml`. После клонирования из PowerShell
+### 01 · Клонировать
 
 ```powershell
 git clone https://github.com/Kanagata1/X-Cord.git
 Set-Location X-Cord
+```
+
+### 02 · Проверить и собрать
+
+```powershell
 .\build-windows.ps1
 .\build-windows.ps1 -Release
 ```
 
-Первая команда сборки проверяет код. Release-сборка создаёт `x-cord.exe` в каталоге `xcord-build\release` на том же диске. Запустить его можно так
+Первая команда проверяет код. Release-сборка создаёт `x-cord.exe` в `xcord-build\release` на том же диске. Запуск из PowerShell
 
 ```powershell
 & (Join-Path ([IO.Path]::GetPathRoot((Get-Location).Path)) 'xcord-build\release\x-cord.exe')
 ```
 
-Для создания установщика нужен NSIS (`makensis.exe` в PATH или в `.build-tools\nsis`). После release-сборки выполните
+<details>
+<summary><b>Создание установщика</b></summary>
+<br>
+
+Установите NSIS и убедитесь, что `makensis.exe` доступен в PATH или в `.build-tools\nsis`. После release-сборки выполните
 
 ```powershell
 .\package-windows.ps1
 ```
 
-Установщик появится в `dist\X-Cord-Setup.exe`.
+Результат — `dist\X-Cord-Setup.exe`.
 
-В коде есть платформенные реализации для Linux и macOS. Скрипты упаковки в этом репозитории рассчитаны на Windows.
+</details>
+
+В коде есть платформенные реализации для Linux и macOS. Скрипты упаковки рассчитаны на Windows. Версия Rust закреплена в [rust-toolchain.toml](rust-toolchain.toml).
+
+---
+
+<a name="architecture"></a>
+
+## Архитектура
+
+Rust workspace разделён на компоненты приложения, сетевые протоколы и платформенные функции.
+
+| Компонент | Назначение |
+| :--- | :--- |
+| [`apps/desktop`](apps/desktop) | Точка входа и интеграция приложения |
+| [`crates/model`](crates/model) · [`client-core`](crates/client-core) | Модели данных и состояние клиента |
+| [`discord-api`](crates/discord-api) · [`discord-gateway`](crates/discord-gateway) · [`discord-protocol`](crates/discord-protocol) | HTTP API, события Gateway и протокол |
+| [`discord-voice`](crates/discord-voice) | Голосовой и видеотранспорт |
+| [`ui`](crates/ui) · [`platform`](crates/platform) | Интерфейс и платформенные функции |
+| [`local-store`](crates/local-store) · [`session-cache`](crates/session-cache) | Локальное хранение и кеш сессии |
+| [`extensions`](extensions) | SDK, плагины, темы и каталог |
+| [`vendor`](vendor) | Локальные версии зависимостей с изменениями |
+
+---
+
+<a name="development"></a>
 
 ## Разработка
 
-Основные каталоги
-
-| Путь | Назначение |
-| --- | --- |
-| `apps/desktop` | Точка входа и интеграция настольного приложения |
-| `crates/model`, `crates/client-core` | Модели данных и состояние клиента |
-| `crates/discord-api`, `crates/discord-gateway`, `crates/discord-protocol` | HTTP API, события Gateway и протокол |
-| `crates/discord-voice` | Голосовой и видеотранспорт |
-| `crates/ui`, `crates/platform` | Интерфейс и платформенные функции |
-| `crates/local-store`, `crates/session-cache` | Локальное хранение и кеш сессии |
-| `extensions` | SDK, плагины, темы и каталог расширений |
-| `vendor` | Локальные версии зависимостей с изменениями |
-
-Проверки каталога не требуют сетевого доступа
+### Проверка расширений
 
 ```powershell
 python extensions/catalog.py --validate
@@ -65,10 +108,34 @@ python extensions/test_catalog.py
 python extensions/catalog.py --check
 ```
 
-Для `--check` нужен локальный Git-коммит, к которому привязан каталог. После изменения пакетов расширений каталог можно привязать к полному SHA нового коммита, уже отправленного на GitHub
+Для `--check` нужен локальный Git-коммит, к которому привязан каталог.
+
+<details>
+<summary><b>Обновление каталога и SDK</b></summary>
+<br>
+
+SDK находится в [`extensions/sdk`](extensions/sdk), плагины — в [`extensions/plugins`](extensions/plugins), примеры — в [`examples/extensions`](examples/extensions).
+
+Для сборки WebAssembly установите целевую платформу
 
 ```powershell
-python extensions/catalog.py --pin <COMMIT_SHA> --repository Kanagata1/X-Cord
+rustup target add wasm32-unknown-unknown
 ```
 
-SDK находится в `extensions/sdk`. Примеры плагинов лежат в `extensions/plugins`, дополнительные примеры — в `examples/extensions`. Для сборки WebAssembly установите целевую платформу через `rustup target add wasm32-unknown-unknown`.
+После отправки изменённых пакетов на GitHub привяжите каталог к полному SHA коммита, заменив `COMMIT_SHA` его значением
+
+```powershell
+python extensions/catalog.py --pin COMMIT_SHA --repository Kanagata1/X-Cord
+```
+
+</details>
+
+---
+
+<div align="center">
+
+**X-Cord** · [Репозиторий](https://github.com/Kanagata1/X-Cord) · [Сообщить о проблеме](https://github.com/Kanagata1/X-Cord/issues)
+
+[Наверх ↑](#x-cord)
+
+</div>
