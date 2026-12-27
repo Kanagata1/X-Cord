@@ -30,10 +30,6 @@ for data, mutate in (
         raise AssertionError("invalid extension accepted")
 # Pins are compared by content; a catalog pinned to another repository is always re-pinned.
 pinned = json.loads((catalog.ROOT / "catalog.json").read_bytes())
-for entry in pinned["entries"]:
-    for value in [entry] + ([entry["preview"]] if "preview" in entry else []):
-        key = "release_url" if value is entry else "url"
-        value[key] = value[key].replace("https://example.invalid/", "https://raw.githubusercontent.com/example/project/")
 moved = json.loads(json.dumps(pinned))
 for entry in moved["entries"]:
     old = entry["source_commit"]
@@ -41,8 +37,8 @@ for entry in moved["entries"]:
     for value in [entry] + ([entry["preview"]] if "preview" in entry else []):
         key = "release_url" if value is entry else "url"
         value[key] = value[key].replace(old, "f" * 40)
-assert catalog.content(pinned, "example/project") == catalog.content(moved, "example/project") is not None
+assert catalog.content(pinned, "Kanagata1/X-Cord") == catalog.content(moved, "Kanagata1/X-Cord") is not None
 assert catalog.content(pinned, "example/other") is None
 moved["entries"][0]["sha256"] = "0" * 64
-assert catalog.content(pinned, "example/project") != catalog.content(moved, "example/project")
+assert catalog.content(pinned, "Kanagata1/X-Cord") != catalog.content(moved, "Kanagata1/X-Cord")
 print("Theme/plugin identity, byte, capability, action and URL checks passed.")
