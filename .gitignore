@@ -1,0 +1,7 @@
+/target/
+/dist/
+/.build-tools/
+/.build-*.log
+/.nsis-*.log
+/.research.json
+__pycache__/

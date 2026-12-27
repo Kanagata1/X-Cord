@@ -1,0 +1,19 @@
+{
+  "api_version": 1,
+  "id": "clear-urls",
+  "name": "ClearURLs",
+  "version": "1.0.0",
+  "author": "",
+  "source": "",
+  "kind": "plugin",
+  "capabilities": [
+    "interface_tweaks"
+  ],
+  "actions": [
+    {
+      "id": "activate",
+      "label": "Clean links I send",
+      "surface": "activation"
+    }
+  ]
+}

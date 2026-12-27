@@ -1,0 +1,671 @@
+{
+  "api_version": 1,
+  "entries": [
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "forest-piano",
+        "name": "Forest Piano",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "theme",
+        "capabilities": [],
+        "actions": []
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/forest-piano.xcord-extension",
+      "sha256": "5421fe2d36743bc706b19073f905fcdb58bbd7131b7e38f223452a30cfa94157",
+      "download_bytes": 6452591,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/forest-piano.png",
+        "sha256": "f3e8df1046c03eeed4a477530c5dec114ee582caa0ec4bb28e24b4131b8ce29f",
+        "download_bytes": 147517
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "serein-forest",
+        "name": "Forest",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/forest.xcord-extension",
+      "sha256": "5ee2a93b976ea48a2d088b83e8ab58a881e5629e5c9f6be5b94266a57c054a33",
+      "download_bytes": 891,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/forest.png",
+        "sha256": "a55d6c1dedee9e9696bd7a634aca41977f20eb428580d32da12a0dc477b543a9",
+        "download_bytes": 66398
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "golden-theme",
+        "name": "Golden Theme",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/golden.xcord-extension",
+      "sha256": "20fc15f6ffd0c8f8e54d9eca34345cb455f9ffd448185e587a8737f6915a5516",
+      "download_bytes": 1148,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/golden.png",
+        "sha256": "1e9df1eaf7fe9906d9088924403f8cf4f4cd71527ce0af97681c600704536a1b",
+        "download_bytes": 66164
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "black-theme",
+        "name": "BlackTheme",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/katana.xcord-extension",
+      "sha256": "81da5a56cbddb312d3cbbb346cfbe18e7d85e20864c86ebb74b3c59a10744a57",
+      "download_bytes": 616,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/katana.png",
+        "sha256": "693726039bd2edac1d44bdaa624c7b2bb3cf3e5245b87316a925418902097b06",
+        "download_bytes": 66257
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "serein-latte",
+        "name": "Latte",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/latte.xcord-extension",
+      "sha256": "36b9837d1521a5f1d7c6857067b66d4f0df32c1732add43317ac9bd3ad80ceae",
+      "download_bytes": 889,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/latte.png",
+        "sha256": "3c0a7016eb6994d1be6fb27368a06cd717657f4a042db7647255d7cbd6387275",
+        "download_bytes": 65904
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "serein-midnight",
+        "name": "Midnight",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/midnight.xcord-extension",
+      "sha256": "fbd03c2596ef499911f50571c419fc0a04f21dc08268ff5d7d157783b6b517e5",
+      "download_bytes": 895,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/midnight.png",
+        "sha256": "81eb4c6bd634cc7e624a7d9714ae2503e8e05260470b7ff0af63daa3e0a98c16",
+        "download_bytes": 65740
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "obsidian-i",
+        "name": "Obsidian I",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "theme",
+        "capabilities": [],
+        "actions": []
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/obsidian-i.xcord-extension",
+      "sha256": "4e4727dde6fbb440e6c7133aa511b0fca8ec10d1b333632db0077abe25ed96de",
+      "download_bytes": 1263,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/obsidian-i.png",
+        "sha256": "b63f8e4cf7d8aaf77248183d0418273343a4a90c441c75a8873169682704e3ff",
+        "download_bytes": 103693
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "obsidian-theme",
+        "name": "Obsidian Theme",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/obsidian.xcord-extension",
+      "sha256": "0b99ac718ccb02153cac7f1d493589ae8454c624a9eeec0875748a632c861e3c",
+      "download_bytes": 1183,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/obsidian.png",
+        "sha256": "8860202e554147302139d5664714d65bdf6b94e8729228d4937a25c55f405588",
+        "download_bytes": 66162
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "serein-ocean",
+        "name": "Ocean",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/ocean.xcord-extension",
+      "sha256": "6a72812484cd3d3d78e905de8e159206d4e5f95ccfaf1e2574c50a404a2e2218",
+      "download_bytes": 555,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/ocean.png",
+        "sha256": "7fd9532d983c52ec9f86a345d23e2c6822597ca29a34833958be816e0bcc1913",
+        "download_bytes": 85376
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "serein-rose",
+        "name": "Rose",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/rose.xcord-extension",
+      "sha256": "560c4cbe0b0151803c92a97f31b4000bb869b69ba31f11f9fd69f3afb3855ccc",
+      "download_bytes": 887,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/rose.png",
+        "sha256": "c5b3380a76863535afb52314db03240cf86f481e7805f73ac3cd6789a404980b",
+        "download_bytes": 65114
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "soft-white",
+        "name": "Soft White Theme",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "theme",
+        "capabilities": [],
+        "actions": []
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/soft-white.xcord-extension",
+      "sha256": "1587b76ad31c4c0cfeb3c5d08d05941dfde9ac9936ff39c070b08b1beae7678b",
+      "download_bytes": 5860452,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/soft-white.png",
+        "sha256": "dbe0d64360c5eba021b03122cae6776a9f05585f5335c47580684e7d3ac73e60",
+        "download_bytes": 110890
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "teal-theme",
+        "name": "Teal Theme",
+        "version": "1.1.0",
+        "author": "",
+        "source": "",
+        "kind": "theme"
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/themes/teal.xcord-extension",
+      "sha256": "52f924252fd343f2f9e414e1ca8b13df2e98290ae1d46ee07992b8189a365f72",
+      "download_bytes": 1172,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/teal.png",
+        "sha256": "07f686309198ce01ddf28bbc9e1d07b91fac27949e4e4c769c3c88e084b6c36c",
+        "download_bytes": 65843
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "anonymise-file-names",
+        "name": "Anonymise File Names",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Rename files I attach",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/anonymise-file-names.xcord-extension",
+      "sha256": "2d1e16c6d2e3a5d22e8d480ca40037bba2d8c3f4f54f0a8c1de2edbe83cc478b",
+      "download_bytes": 259348,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Gives files you attach a random name so the original file name is never sent. Available on all platforms."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "clear-urls",
+        "name": "ClearURLs",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Clean links I send",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/clear-urls.xcord-extension",
+      "sha256": "9f025feb2236a9b3b5bd2a3d34270d64e6a3b20f099f290c6e8b9b21da075ccb",
+      "download_bytes": 259324,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Automatically removes tracking elements from URLs you send. Available on all platforms."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "copy-emoji-markdown",
+        "name": "Copy Emoji Markdown",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Copy emoji as markup",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/copy-emoji-markdown.xcord-extension",
+      "sha256": "d755f791b3b98e1344c83ea6b464675cfda8b0e5b90b128e286d9c0b882377ed",
+      "download_bytes": 259345,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Copy emojis as formatted strings like <:blobcatcozy:1026533070955872337> from the emoji picker and reactions."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "custom-rpc",
+        "name": "Custom Rich Presence",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "rich_presence",
+          "storage"
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "label": "Edit rich presence",
+            "surface": "panel"
+          },
+          {
+            "id": "preview",
+            "label": "Preview changes",
+            "surface": "panel"
+          },
+          {
+            "id": "apply",
+            "label": "Apply presence",
+            "surface": "panel"
+          },
+          {
+            "id": "stop",
+            "label": "Stop presence",
+            "surface": "panel"
+          },
+          {
+            "id": "reset",
+            "label": "Reset draft",
+            "surface": "panel"
+          },
+          {
+            "id": "activate",
+            "label": "Restore saved presence",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/custom-rpc.xcord-extension",
+      "sha256": "dbb1885e13695fb4c4d81103a8e374a5648e699864788e8607ae8406bb28eca2",
+      "download_bytes": 409005,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/custom-rpc.png",
+        "sha256": "32a89d15bce3c35b0d2d176f4a0fc2c30dc1be01bdd0db6a634910fdacb1bac9",
+        "download_bytes": 43030
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "external-search-tools",
+        "name": "External Search Tools",
+        "version": "1.0.3",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "selected_message",
+          "external_navigation",
+          "storage"
+        ],
+        "actions": [
+          {
+            "id": "translate",
+            "label": "Translate message in browser",
+            "surface": "message"
+          },
+          {
+            "id": "search",
+            "label": "Search message text in browser",
+            "surface": "message"
+          },
+          {
+            "id": "open",
+            "label": "Configure external search tools",
+            "surface": "panel"
+          },
+          {
+            "id": "save",
+            "label": "Save external search tools",
+            "surface": "panel"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/external-search-tools.xcord-extension",
+      "sha256": "c1b64298f35cf88def39f491a685e1f84bbb070d14071029eff6f4348e7b398d",
+      "download_bytes": 1724578,
+      "source_commit": "0000000000000000000000000000000000000000"
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "light-text",
+        "name": "Light Text",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Draw text at a lighter weight",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/light-text.xcord-extension",
+      "sha256": "7ea7b31d6f2ae80b0afcda0ca42ec955ed134c974387911656443eecf5107f38",
+      "download_bytes": 260051,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Draws regular text with a lighter face of the font when it has one, in light and dark mode."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "message-delete-protector",
+        "name": "Message delete protector",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "deleted_messages"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Protect loaded messages",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/message-delete-protector.xcord-extension",
+      "sha256": "5b150b31df249110e8db267f32f3de1fa31f8c0ad5c947b816bbb2fee6b51e23",
+      "download_bytes": 338016,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "preview": {
+        "url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/previews/message-delete-protector.png",
+        "sha256": "729063ad60d977fef21d630e07e09677ce07836b1a6bd18d447c3541af5a938c",
+        "download_bytes": 65905
+      }
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "offline-composer-tools",
+        "name": "Offline Composer Tools",
+        "version": "1.0.2",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "composer"
+        ],
+        "actions": [
+          {
+            "id": "clear-urls",
+            "label": "Clear URL trackers",
+            "surface": "composer"
+          },
+          {
+            "id": "unindent",
+            "label": "Unindent code blocks",
+            "surface": "composer"
+          },
+          {
+            "id": "convert-units",
+            "label": "Convert units",
+            "surface": "composer"
+          },
+          {
+            "id": "transform-text",
+            "label": "Transform text",
+            "surface": "composer"
+          },
+          {
+            "id": "character-count",
+            "label": "Character count",
+            "surface": "composer"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/offline-composer-tools.xcord-extension",
+      "sha256": "4934d8fe16ff25f4b36eecec3c752586ce21fe08e8a6bd8a78cb3a7e4bf563a0",
+      "download_bytes": 1028643,
+      "source_commit": "0000000000000000000000000000000000000000"
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "reverse-image-search",
+        "name": "Reverse Image Search",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Search images on the web",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/reverse-image-search.xcord-extension",
+      "sha256": "f314df10020ee223b72157fad47ab165bc647a65ca802f1a5ef7968cc20a37fe",
+      "download_bytes": 259351,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Search any image with Google Lens, Bing, Yandex, TinEye or SauceNAO from its right-click menu."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "text-commands",
+        "name": "Text Commands",
+        "version": "1.0.1",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "composer",
+          "storage"
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "label": "Edit text replacements and tags",
+            "surface": "panel"
+          },
+          {
+            "id": "save-rule",
+            "label": "Save replacement rule",
+            "surface": "panel"
+          },
+          {
+            "id": "delete-rule",
+            "label": "Delete replacement rule",
+            "surface": "panel"
+          },
+          {
+            "id": "save-tag",
+            "label": "Save tag",
+            "surface": "panel"
+          },
+          {
+            "id": "delete-tag",
+            "label": "Delete tag",
+            "surface": "panel"
+          },
+          {
+            "id": "load-rule",
+            "label": "Load selected replacement rule",
+            "surface": "panel"
+          },
+          {
+            "id": "load-tag",
+            "label": "Load selected tag",
+            "surface": "panel"
+          },
+          {
+            "id": "apply-replacements",
+            "label": "Apply replacement rules",
+            "surface": "composer"
+          },
+          {
+            "id": "expand-tag",
+            "label": "Expand tag in draft",
+            "surface": "composer"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/text-commands.xcord-extension",
+      "sha256": "5ec028c023a61e4d780fa5a4893671c6574eede7cf4b22456b426b890163dbc4",
+      "download_bytes": 467810,
+      "source_commit": "0000000000000000000000000000000000000000"
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "thinner-dark-text",
+        "name": "Thinner Dark Text",
+        "version": "1.0.0",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "interface_tweaks"
+        ],
+        "actions": [
+          {
+            "id": "activate",
+            "label": "Draw thinner text in dark mode",
+            "surface": "activation"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/thinner-dark-text.xcord-extension",
+      "sha256": "c593e6c41ce5d8f8e57b5dcc8425945512f56b40adbf9c13ead7ff36a3826689",
+      "download_bytes": 259939,
+      "source_commit": "0000000000000000000000000000000000000000",
+      "description": "Draws light text on dark backgrounds without thickening its edges, closer to a web browser."
+    },
+    {
+      "manifest": {
+        "api_version": 1,
+        "id": "view-raw-message",
+        "name": "ViewRaw — safe message view",
+        "version": "1.0.1",
+        "author": "",
+        "source": "",
+        "kind": "plugin",
+        "capabilities": [
+          "selected_message"
+        ],
+        "actions": [
+          {
+            "id": "view-raw",
+            "label": "View raw message text",
+            "surface": "message"
+          }
+        ]
+      },
+      "release_url": "https://example.invalid/0000000000000000000000000000000000000000/extensions/plugins/packages/view-raw-message.xcord-extension",
+      "sha256": "5cc5fdd9ec1046c0f3b47dd991c95b2414908fd45c94b75677dbb74461b3a638",
+      "download_bytes": 1230079,
+      "source_commit": "0000000000000000000000000000000000000000"
+    }
+  ]
+}

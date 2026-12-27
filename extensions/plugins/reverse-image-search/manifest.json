@@ -1,0 +1,19 @@
+{
+  "api_version": 1,
+  "id": "reverse-image-search",
+  "name": "Reverse Image Search",
+  "version": "1.0.0",
+  "author": "",
+  "source": "",
+  "kind": "plugin",
+  "capabilities": [
+    "interface_tweaks"
+  ],
+  "actions": [
+    {
+      "id": "activate",
+      "label": "Search images on the web",
+      "surface": "activation"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[package]
+name = "test-support"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+model.workspace = true
+client-core.workspace = true
+
+[lints]
+workspace = true

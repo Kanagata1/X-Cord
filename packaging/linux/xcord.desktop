@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=X-Cord
+Comment=Experimental unofficial native Discord client
+Exec=x-cord
+Icon=xcord
+StartupWMClass=app.xcord.desktop
+Terminal=false
+Categories=Network;InstantMessaging;
+X-GNOME-UsesNotifications=true

@@ -1,0 +1,10 @@
+[package]
+name = "session-cache"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+model.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "app-toolbox"
+version = "1.0.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+xcord-extension-sdk.workspace = true

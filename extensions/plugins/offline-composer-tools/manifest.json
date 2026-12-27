@@ -1,0 +1,39 @@
+{
+  "api_version": 1,
+  "id": "offline-composer-tools",
+  "name": "Offline Composer Tools",
+  "version": "1.0.2",
+  "author": "",
+  "source": "",
+  "kind": "plugin",
+  "capabilities": [
+    "composer"
+  ],
+  "actions": [
+    {
+      "id": "clear-urls",
+      "label": "Clear URL trackers",
+      "surface": "composer"
+    },
+    {
+      "id": "unindent",
+      "label": "Unindent code blocks",
+      "surface": "composer"
+    },
+    {
+      "id": "convert-units",
+      "label": "Convert units",
+      "surface": "composer"
+    },
+    {
+      "id": "transform-text",
+      "label": "Transform text",
+      "surface": "composer"
+    },
+    {
+      "id": "character-count",
+      "label": "Character count",
+      "surface": "composer"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[package]
+name = "external-search-tools"
+version = "1.0.3"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+xcord-extension-sdk.workspace = true
+url.workspace = true
+serde.workspace = true
+serde_json.workspace = true

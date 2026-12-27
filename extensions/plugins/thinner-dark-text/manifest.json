@@ -1,0 +1,19 @@
+{
+  "api_version": 1,
+  "id": "thinner-dark-text",
+  "name": "Thinner Dark Text",
+  "version": "1.0.0",
+  "author": "",
+  "source": "",
+  "kind": "plugin",
+  "capabilities": [
+    "interface_tweaks"
+  ],
+  "actions": [
+    {
+      "id": "activate",
+      "label": "Draw thinner text in dark mode",
+      "surface": "activation"
+    }
+  ]
+}

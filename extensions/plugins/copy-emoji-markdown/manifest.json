@@ -1,0 +1,19 @@
+{
+  "api_version": 1,
+  "id": "copy-emoji-markdown",
+  "name": "Copy Emoji Markdown",
+  "version": "1.0.0",
+  "author": "",
+  "source": "",
+  "kind": "plugin",
+  "capabilities": [
+    "interface_tweaks"
+  ],
+  "actions": [
+    {
+      "id": "activate",
+      "label": "Copy emoji as markup",
+      "surface": "activation"
+    }
+  ]
+}
