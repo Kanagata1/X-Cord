@@ -69,7 +69,7 @@ Set-Location X-Cord
 .\package-windows.ps1
 ```
 
-Результат — `dist\X-Cord-Setup.exe`.
+Результат — `dist\X-Cord-Installer.exe`.
 
 </details>
 

@@ -426,7 +426,9 @@ impl MessagingUi {
 					rail_motion(ui),
 					egui::emath::easing::cubic_out,
 				);
-				let radius = egui::lerp(16.0..=11.0, lit).round() as u8;
+				let glass = design::glass_on(design::GLASS_ICONS);
+				let rect = if glass { rect.expand(2.5) } else { rect };
+				let radius = egui::lerp(16.0..=12.0, lit).round() as u8;
 				ui.painter().rect_filled(
 					rect,
 					radius,
@@ -437,10 +439,11 @@ impl MessagingUi {
 				crate::icons::paint(
 					ui.painter(),
 					crate::icons::Icon::XCord,
-					rect.shrink(9.0),
+					rect.shrink(if glass { 6.5 } else { 9.0 }),
 					colors.text.lerp_to_gamma(colors.accent_text, lit),
 				);
-				rail_indicator(ui, response.id, rect, home, hovered, false);
+				if glass { design::rail_rim(ui, rect, radius, lit); }
+				rail_indicator(ui, response.id, response.rect, home, hovered, false);
 				let (friends, messages) = if crate::interface_tweaks::on(
 					ui.ctx(),
 					extensions::InterfaceTweak::HiddenRequestCounts,

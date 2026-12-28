@@ -7390,6 +7390,8 @@ impl eframe::App for Desktop {
 				std::mem::take(&mut input.raw.dropped_files),
 			)
 		});
+		ui::design::set_glass_disabled(self.messaging.glass_disabled);
+		ui::design::set_glass_style(self.messaging.glass_style);
 		ui::design::paint_backdrop(&ctx);
 		// A history page loading while browsing must not refuse a paste or drop.
 		let upload_allowed = self.state.user.is_some()

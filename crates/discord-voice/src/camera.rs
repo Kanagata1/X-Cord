@@ -27,7 +27,13 @@ mod windows;
 
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
-pub const BIT_RATE: u32 = 2_500_000;
+pub const fn camera_bitrate(rate: CameraFrameRate) -> u32 {
+	match rate {
+		CameraFrameRate::Fps15 => 2_500_000,
+		CameraFrameRate::Fps30 => 3_200_000,
+		CameraFrameRate::Fps60 => 5_000_000,
+	}
+}
 pub const MAX_ENCODED_BYTES: usize = 256 * 1024;
 const HARDWARE_STALL: Duration = Duration::from_secs(2);
 const fn keyframe_interval(fps: u32) -> u32 {
@@ -250,7 +256,7 @@ impl CameraEncoder {
 			width: WIDTH as u32,
 			height: HEIGHT as u32,
 			fps: rate.fps(),
-			bit_rate: BIT_RATE,
+			bit_rate: camera_bitrate(rate),
 			max_bytes: MAX_ENCODED_BYTES,
 			profile: crate::video_encode::Profile::Baseline,
 		};
@@ -370,7 +376,7 @@ fn encoder(rate: CameraFrameRate) -> Result<Encoder, &'static str> {
 	Encoder::with_api_config(
 		OpenH264API::from_source(),
 		EncoderConfig::new()
-			.bitrate(BitRate::from_bps(BIT_RATE))
+			.bitrate(BitRate::from_bps(camera_bitrate(rate)))
 			.max_frame_rate(FrameRate::from_hz(rate.fps() as f32))
 			.intra_frame_period(IntraFramePeriod::from_num_frames(keyframe_interval(
 				rate.fps(),
@@ -965,6 +971,15 @@ mod tests {
 			}
 			assert!(started);
 		}
+	}
+
+	#[test]
+	fn frame_gate_admits_sixty_fps() {
+		let mut gate = FrameGate::new(CameraFrameRate::Fps60);
+		let start = Instant::now();
+		let count = (0..600).filter(|i| gate.admit(start + Duration::from_micros(i * 16_667))).count();
+		assert_eq!(count, 600);
+		assert_eq!(camera_bitrate(CameraFrameRate::Fps60), 5_000_000);
 	}
 
 	#[test]

@@ -166,7 +166,7 @@ impl Echo {
 				gain_controller2: Some(GainController2 {
 					adaptive_digital: Some(AdaptiveDigital {
 						max_gain_db: 20.0,
-						initial_gain_db: 0.0,
+						initial_gain_db: 6.0,
 						..Default::default()
 					}),
 					..Default::default()

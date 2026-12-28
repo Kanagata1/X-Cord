@@ -237,7 +237,7 @@ mod tests {
 		width: WIDTH as u32,
 		height: HEIGHT as u32,
 		fps: model::voice_settings::CameraFrameRate::Fps30.fps(),
-		bit_rate: crate::camera::BIT_RATE,
+		bit_rate: crate::camera::camera_bitrate(model::voice_settings::CameraFrameRate::Fps30),
 		max_bytes: crate::camera::MAX_ENCODED_BYTES,
 		profile: Profile::Baseline,
 	};

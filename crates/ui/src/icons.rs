@@ -627,7 +627,9 @@ fn button_with_tooltip(
 	let label = crate::i18n::translate_if_key(label);
 	let colors = design::palette(ui);
 	let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-	if response.hovered() || response.has_focus() {
+	if design::glass_on(design::GLASS_ICONS) {
+		design::lens(ui, rect.shrink(1.0), response.hovered() || response.has_focus(), false, true);
+	} else if response.hovered() || response.has_focus() {
 		ui.painter().rect_filled(rect, 6, colors.hover);
 	}
 	let color = if !ui.is_enabled() {
@@ -663,7 +665,9 @@ pub fn toggle(ui: &mut egui::Ui, icon: Icon, size: f32, active: bool, label: &st
 	let label = crate::i18n::translate_if_key(label);
 	let colors = design::palette(ui);
 	let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-	if response.hovered() || response.has_focus() {
+	if design::glass_on(design::GLASS_ICONS) {
+		design::lens(ui, rect.shrink(1.0), response.hovered() || response.has_focus(), false, true);
+	} else if response.hovered() || response.has_focus() {
 		ui.painter().rect_filled(rect, 6, colors.hover);
 	}
 	let color = if active || response.hovered() || response.has_focus() {

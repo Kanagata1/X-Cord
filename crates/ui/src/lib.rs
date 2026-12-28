@@ -691,6 +691,8 @@ pub struct MessagingUi {
 	reaction_picker: emoji_picker::Picker,
 	pub theme_variant_changed: Option<design::Variant>,
 	pub primary_color: Option<[u8; 3]>,
+	pub glass_disabled: u8,
+	pub glass_style: Option<[u8; 11]>,
 	pub transparency_blur: bool,
 	pub transparency: u8,
 	pub blur: u8,
@@ -4683,7 +4685,7 @@ impl MessagingUi {
             .corner_radius(if cap_top.is_some() {
                 egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }
             } else {
-                egui::CornerRadius::same(8)
+                egui::CornerRadius::same(if design::liquid(ui) { 19 } else { 8 })
             })
             .show(ui, |ui| {
                 // Outer frame bounds for the autocomplete popout: undo the inner margin and

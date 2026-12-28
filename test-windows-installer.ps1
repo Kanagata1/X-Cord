@@ -1,5 +1,5 @@
 param(
-    [string]$SetupPath = (Join-Path $PSScriptRoot 'dist\X-Cord-Setup.exe'),
+    [string]$SetupPath = (Join-Path $PSScriptRoot 'dist\X-Cord-Installer.exe'),
     [string]$RegistryName = 'X-Cord',
     [string]$ShortcutName = 'X-Cord'
 )
@@ -18,6 +18,15 @@ try {
     foreach ($name in @('x-cord.exe','uninstall.exe')) {
         if (!(Test-Path -LiteralPath (Join-Path $testDir $name))) { throw "Missing installed file $name" }
     }
+    $marker = Join-Path $testDir 'settings.test'
+    try {
+        Set-Content -LiteralPath $marker -Value 'preserve'
+        $version = (Get-ItemProperty -LiteralPath $key).DisplayVersion
+        Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '0.1.0'
+        $update = Start-Process -FilePath $setup -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+        if ($update.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $version -or
+            (Get-Content -LiteralPath $marker) -ne 'preserve') { throw 'In-place upgrade failed.' }
+    } finally { Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue }
     if (!(Test-Path -LiteralPath $shortcut)) { throw 'Start Menu shortcut was not created.' }
     $registered = (Get-ItemProperty -LiteralPath $key).InstallLocation
     if ($registered -ne $testDir) { throw 'Unexpected installation registry path.' }

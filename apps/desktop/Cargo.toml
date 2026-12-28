@@ -1,6 +1,6 @@
 [package]
 name = "x-cord"
-version.workspace = true
+version = "0.2.4"
 edition.workspace = true
 
 [features]

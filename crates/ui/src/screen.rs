@@ -87,7 +87,7 @@ impl Default for ScreenUi {
 			resolution: Resolution::Source,
 			quality_for: None,
 			previous_selection: None,
-			fps: 30,
+			fps: 60,
 			cursor: true,
 			audio: false,
 			audio_filter: AudioFilter::Source,

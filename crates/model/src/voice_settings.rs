@@ -3,8 +3,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CameraFrameRate {
 	Fps15,
-	#[default]
 	Fps30,
+	#[default]
+	Fps60,
 }
 
 impl CameraFrameRate {
@@ -12,6 +13,7 @@ impl CameraFrameRate {
 		match self {
 			Self::Fps15 => 15,
 			Self::Fps30 => 30,
+			Self::Fps60 => 60,
 		}
 	}
 }

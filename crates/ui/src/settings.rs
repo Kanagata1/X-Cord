@@ -554,19 +554,25 @@ impl MessagingUi {
 			.show(ctx, |ui| {
 				ui.set_width(width);
 				ui.set_height(height);
+				if design::liquid(ui) {
+					let rect = ui.max_rect().shrink(2.0);
+					design::paint_xcord_glass(ui.painter(), rect, colors.raised, colors.base, true);
+					ui.painter().rect_filled(rect, 10, egui::Color32::from_rgba_unmultiplied(8,10,31,116));
+				}
 				if wide {
 					egui::Panel::left("settings-navigation")
 						.exact_size(248.0)
 						.resizable(false)
 						.frame(
 							egui::Frame::new()
-								.fill(colors.sidebar.to_opaque())
-								.corner_radius(egui::CornerRadius {
+								.fill(if design::liquid(ui) { colors.sidebar.gamma_multiply(0.49) } else { colors.sidebar.to_opaque() })
+								.stroke(if design::liquid(ui) { egui::Stroke::new(1.0, egui::Color32::from_white_alpha(92)) } else { egui::Stroke::NONE })
+								.corner_radius(if design::liquid(ui) { egui::CornerRadius::same(18) } else { egui::CornerRadius {
 									nw: crate::dialog::RADIUS,
 									sw: crate::dialog::RADIUS,
 									ne: 0,
 									se: 0,
-								})
+								} })
 								.inner_margin(egui::Margin {
 									left: 12,
 									right: 8,
@@ -1689,7 +1695,28 @@ impl MessagingUi {
 			);
 			self.colour_presets(ui);
 			design::card_divider(ui);
-			self.primary_color_row(ui);
+			if design::variant() != design::Variant::Standard {
+				self.primary_color_row(ui);
+			}
+		});
+		if design::variant() == design::Variant::Standard {
+			self.glass_editor(ui);
+		}
+		design::group(ui, "Liquid Glass", |ui| {
+			for (bit, title) in [
+				(design::GLASS_PROFILE, "Профили в цветах темы"),
+				(design::GLASS_ROWS, "Стеклянные строки чатов и каналов"),
+				(design::GLASS_ICONS, "Блики на значках и аватарах"),
+				(design::GLASS_NAMES, "Свечение имён в тёмной теме"),
+			] {
+				if bit != design::GLASS_PROFILE { design::card_divider(ui); }
+				let mut on = self.glass_disabled & bit == 0;
+				ui.add_enabled_ui(bit == design::GLASS_PROFILE || design::variant() == design::Variant::Standard, |ui| {
+					design::switch(ui, title, None, &mut on);
+				});
+				if on { self.glass_disabled &= !bit; } else { self.glass_disabled |= bit; }
+			}
+			design::set_glass_disabled(self.glass_disabled);
 		});
 		self.layout_settings(ui, demo);
 		design::group(ui, "settings-appearance-settings-window-effects", |ui| {
@@ -1721,6 +1748,55 @@ impl MessagingUi {
 			}
 		});
 		self.cosmetic_settings(ui);
+	}
+
+	fn glass_editor(&mut self, ui: &mut egui::Ui) {
+		let mut style = self.glass_style.unwrap_or(design::GLASS_DEFAULT);
+		let initial = style;
+		design::group(ui, "Цвета и фон", |ui| {
+			if let Some(index) = design::segmented(ui, &["Шёлк", "Однотонный", "Градиент"], usize::from(style[0].min(2))) {
+				style[0] = index as u8;
+			}
+			let (sample, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 70.0), egui::Sense::hover());
+			let p = design::palette(ui);
+			design::paint_xcord_glass(ui.painter(), sample, p.raised, p.base, ui.visuals().dark_mode);
+			ui.painter().rect_stroke(sample, 0, egui::Stroke::new(1.0,egui::Color32::from_white_alpha(85)), egui::StrokeKind::Inside);
+			if style[0] != 1 {
+				glass_palette(ui, if style[0] == 0 { "Цвет шёлка" } else { "Цвет градиента" }, &mut style[1..4]);
+			}
+			glass_palette(ui, "Основа фона", &mut style[4..7]);
+			design::card_divider(ui);
+			if style[0] == 0 {
+				glass_track(ui, "Сияние шёлка", &mut style[7], None);
+				glass_track(ui, "Скорость волн", &mut style[8], None);
+			}
+			glass_track(ui, "Обводка значков и чатов", &mut style[9], None);
+			glass_track(ui, "Плотность стекла", &mut style[10], None);
+			let accent = self.primary_color.unwrap_or(design::DEFAULT_PRIMARY_COLOR);
+			let [r,g,b] = accent.map(|v| f32::from(v)/255.0);
+			let hi = r.max(g).max(b);
+			let diff = hi-r.min(g).min(b);
+			let h = if diff == 0.0 { 0.0 } else if hi == r { (g-b)/diff } else if hi == g { 2.0+(b-r)/diff } else { 4.0+(r-g)/diff };
+			let id = ui.id().with("accent-hsv");
+			let mut hsv = ui.data(|d| d.get_temp::<([u8;3],[u8;3])>(id)).filter(|v| v.0 == accent)
+				.map(|v| v.1).unwrap_or([(h.rem_euclid(6.0)*42.5).round() as u8, (diff/hi.max(0.001)*255.0).round() as u8, (hi*255.0).round() as u8]);
+			let old = hsv;
+			glass_palette(ui, "Акцент кнопок", &mut hsv);
+			if old != hsv {
+				let [r,g,b,_] = design::glass_hsv(&hsv).to_array();
+				self.primary_color = Some([r,g,b]);
+				ui.data_mut(|d| d.insert_temp(id, ([r,g,b],hsv)));
+			}
+			if design::text_action(ui, "Вернуть цвета X-Cord").clicked() {
+				style = design::GLASS_DEFAULT;
+				self.glass_style = None;
+				self.primary_color = None;
+				ui.data_mut(|d| d.remove::<([u8;3],[u8;3])>(id));
+			} else if style != initial { self.glass_style = Some(style); }
+			design::set_glass_style(self.glass_style);
+			design::set_primary_color(self.primary_color);
+			if style != initial || old != hsv { ui.ctx().request_repaint(); }
+		});
 	}
 
 	pub(crate) fn primary_color_row(&mut self, ui: &mut egui::Ui) {
@@ -2310,14 +2386,20 @@ fn nav_entry(
 	let chosen =
 		ui.ctx()
 			.animate_bool_with_time(response.id.with("nav-selected"), selected, time * 1.5);
-	if chosen > 0.0 || lit > 0.0 {
+	if design::liquid(ui) && (chosen > 0.0 || lit > 0.0) {
+		let level = chosen.max(lit * 0.55);
+		ui.painter().rect(rect, 18, egui::Color32::from_white_alpha((48.0 * level) as u8),
+			egui::Stroke::new(1.0, egui::Color32::from_white_alpha((152.0 * level) as u8)), egui::StrokeKind::Inside);
+		ui.painter().with_clip_rect(rect.with_max_y(rect.top()+2.0))
+			.rect_filled(rect.shrink(1.0), 17, egui::Color32::from_white_alpha((82.0 * level) as u8));
+	} else if chosen > 0.0 || lit > 0.0 {
 		let fill = colors
 			.hover
 			.gamma_multiply(lit.max(chosen))
 			.lerp_to_gamma(colors.selected, chosen);
 		ui.painter().rect_filled(rect, 8, fill);
 	}
-	if chosen > 0.0 {
+	if chosen > 0.0 && !design::liquid(ui) {
 		// Discord marks the open page with an accent rail at the left edge.
 		let height = 16.0 * egui::emath::easing::cubic_out(chosen);
 		ui.painter().rect_filled(
@@ -2862,4 +2944,68 @@ mod keybind_tests {
 			assert_eq!(view.keybind_capture.is_some(), kept, "case {case}");
 		}
 	}
+}
+
+fn glass_palette(ui: &mut egui::Ui, title: &str, hsv: &mut [u8]) {
+	ui.push_id(title, |ui| {
+		design::card_divider(ui);
+		ui.horizontal_wrapped(|ui| {
+			ui.label(design::semibold(ui,title,15.0));
+			for (i, hue) in [0, 147, 132, 112, 90, 43, 21, 253, 232, 198, 180].into_iter().enumerate() {
+				let preset = [hue, if i == 0 {0} else {194}, if title == "Основа фона" {88} else {255}];
+				let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(22.0), egui::Sense::click());
+				if response.clicked() { hsv.copy_from_slice(&preset); }
+				ui.painter().circle_filled(rect.center(), 8.0, design::glass_hsv(&preset));
+				ui.painter().circle_stroke(rect.center(), if response.hovered() || hsv == preset {10.0} else {8.0},
+					egui::Stroke::new(1.2,egui::Color32::from_white_alpha(if response.hovered() || hsv == preset {255} else {92})));
+			}
+		});
+		for (k,label) in ["Оттенок","Насыщенность","Яркость"].into_iter().enumerate() {
+			let sample = [hsv[0],hsv[1],hsv[2]];
+			glass_track(ui,label,&mut hsv[k],Some((sample,k)));
+		}
+	});
+}
+
+fn glass_track(ui: &mut egui::Ui, label: &str, value: &mut u8, ramp: Option<([u8;3],usize)>) {
+	let width = ui.available_width();
+	let narrow = width < 410.0;
+	let (row, _) = ui.allocate_exact_size(egui::vec2(width,if narrow { 52.0 } else { 32.0 }),egui::Sense::hover());
+	let track = if narrow {
+		egui::Rect::from_center_size(row.center_bottom()-egui::vec2(0.0,15.0),egui::vec2((width-26.0).max(1.0),7.0))
+	} else {
+		egui::Rect::from_center_size(egui::pos2(row.right()-width*0.23-12.0,row.center().y),egui::vec2(width*0.46,7.0))
+	};
+	let response = ui.interact(track.expand(11.0),ui.id().with(label),egui::Sense::click_and_drag());
+	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider,ui.is_enabled(),label));
+	if let Some(pos) = response.interact_pointer_pos() {
+		*value = (255.0*((pos.x-track.left())/track.width()).clamp(0.0,1.0)).round() as u8;
+	}
+	if response.has_focus() {
+		if ui.input(|i| i.key_pressed(egui::Key::ArrowLeft)) { *value = value.saturating_sub(3); }
+		if ui.input(|i| i.key_pressed(egui::Key::ArrowRight)) { *value = value.saturating_add(3); }
+	}
+	if !ui.is_rect_visible(row) { return; }
+	let p = design::palette(ui);
+	let painter = ui.painter();
+	painter.text(if narrow {row.left_top()+egui::vec2(0.0,10.0)} else {row.left_center()},egui::Align2::LEFT_CENTER,label,egui::FontId::proportional(14.0),p.text);
+	let mut mesh = egui::Mesh::default();
+	for i in 0..=48u32 {
+		let t = i as f32/48.0;
+		let x = track.left()+track.width()*t;
+		let color = if let Some((mut hsv,k)) = ramp {
+			if k == 0 { hsv = [0,255,255]; }
+			hsv[k] = (t*255.0) as u8;
+			design::glass_hsv(&hsv)
+		} else { design::mix(p.raised,p.accent,t) };
+		mesh.colored_vertex(egui::pos2(x,track.top()),color);
+		mesh.colored_vertex(egui::pos2(x,track.bottom()),color);
+		if i > 0 { let n = 2*i; mesh.add_triangle(n-2,n-1,n);mesh.add_triangle(n-1,n,n+1); }
+	}
+	painter.add(egui::Shape::mesh(mesh));
+	let center = egui::pos2(track.left()+track.width()*f32::from(*value)/255.0,track.center().y);
+	let knob = egui::Rect::from_center_size(center,egui::vec2(23.0,16.0));
+	painter.rect_filled(knob.expand(1.5),10,egui::Color32::from_black_alpha(125));
+	painter.rect_filled(knob,9,egui::Color32::WHITE);
+	if response.hovered() || response.has_focus() { painter.rect_stroke(knob.expand(3.0),12,egui::Stroke::new(1.5,p.accent),egui::StrokeKind::Outside); }
 }

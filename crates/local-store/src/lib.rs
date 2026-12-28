@@ -108,6 +108,12 @@ pub struct AppPreferences {
 	pub custom_title_bar: bool,
 	pub show_server_list: bool,
 	pub primary_color: Option<[u8; 3]>,
+	#[serde(default)]
+	pub glass_disabled: u8,
+	#[serde(default)]
+	pub glass_style: Option<[u8; 11]>,
+	#[serde(default)]
+	pub camera_rate: model::voice_settings::CameraFrameRate,
 	pub transparency_blur: bool,
 	pub transparency: u8,
 	pub blur: u8,
@@ -175,6 +181,9 @@ impl Default for AppPreferences {
 			custom_title_bar: true,
 			show_server_list: true,
 			primary_color: None,
+			glass_disabled: 0,
+			glass_style: None,
+			camera_rate: Default::default(),
 			transparency_blur: false,
 			transparency: 15,
 			blur: 50,

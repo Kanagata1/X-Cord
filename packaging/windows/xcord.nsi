@@ -1,21 +1,26 @@
 Unicode True
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-!include "MUI2.nsh"
+SetCompressor /SOLID zlib
+SilentInstall silent
+SilentUnInstall silent
+AutoCloseWindow true
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
+!include "xcord-shortcut.nsh"
 !ifndef REGKEY
   !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\X-Cord"
 !endif
 !ifndef SHORTCUT_NAME
   !define SHORTCUT_NAME "X-Cord"
 !endif
-!include "xcord-shortcut.nsh"
-
+!ifndef APPVERSION
+  !define APPVERSION "0.1.0"
+!endif
 !ifndef PAYLOAD
   !error "Pass /DPAYLOAD=absolute-directory"
 !endif
 !ifndef OUTPUT
-  !error "Pass /DOUTPUT=absolute-installer-path"
+  !error "Pass /DOUTPUT=absolute-backend-path"
 !endif
 Name "X-Cord"
 OutFile "${OUTPUT}"
@@ -23,16 +28,6 @@ InstallDir "$LOCALAPPDATA\Programs\X-Cord"
 InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
 Icon "xcord.ico"
 UninstallIcon "xcord.ico"
-!define MUI_ABORTWARNING
-!insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_DIRECTORY
-!insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\x-cord.exe"
-!insertmacro MUI_PAGE_FINISH
-!insertmacro MUI_UNPAGE_CONFIRM
-!insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_UNPAGE_FINISH
-!insertmacro MUI_LANGUAGE "English"
 
 !macro ProcessGuard PREFIX
 Function ${PREFIX}CheckRunning
@@ -67,18 +62,20 @@ Function ${PREFIX}CheckRunning
   System::Store "l"
   Pop $0
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONSTOP "Close X-Cord before continuing. Setup could not verify that it is stopped." /SD IDOK
-    SetErrorLevel 1
+    SetErrorLevel 10
     Abort
   ${EndIf}
 FunctionEnd
 !macroend
 !insertmacro ProcessGuard ""
 !insertmacro ProcessGuard "un."
+
 Function .onInit
+  SetRegView 32
   Call CheckRunning
 FunctionEnd
 Function un.onInit
+  SetRegView 32
   Call un.CheckRunning
 FunctionEnd
 
@@ -88,25 +85,44 @@ Section "Install"
   File /r "${PAYLOAD}\*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "X-Cord"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${APPVERSION}"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\x-cord.exe,0"
-  WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\X-Cord-Remove.exe"'
+  WriteRegStr HKCU "${REGKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
   CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}.lnk" "$INSTDIR\x-cord.exe" "" "$INSTDIR\x-cord.exe" 0
   Call RegisterNotificationShortcut
   Pop $0
-  ${If} $0 != 0
-    DetailPrint "Notification shortcut registration failed."
+  ReadRegDWORD $0 HKCU "${REGKEY}" "DesktopShortcut"
+  ${If} $0 == 1
+    Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
   ${EndIf}
+  WriteRegDWORD HKCU "${REGKEY}" "DesktopShortcut" 0
+  ClearErrors
+  ${GetOptions} $CMDLINE "/DESKTOP=1" $0
+  ${IfNot} ${Errors}
+    ClearErrors
+    CreateShortcut "$DESKTOP\${SHORTCUT_NAME}.lnk" "$INSTDIR\x-cord.exe" "" "$INSTDIR\x-cord.exe" 0
+    ${IfNot} ${Errors}
+      WriteRegDWORD HKCU "${REGKEY}" "DesktopShortcut" 1
+    ${EndIf}
+  ${EndIf}
+  SetErrorLevel 0
 SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  ReadRegDWORD $0 HKCU "${REGKEY}" "DesktopShortcut"
+  ${If} $0 == 1
+    Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
+  ${EndIf}
   Delete "$SMPROGRAMS\${SHORTCUT_NAME}.lnk"
   Delete "$INSTDIR\x-cord.exe"
+  Delete "$INSTDIR\X-Cord-Remove.exe"
   Delete "$INSTDIR\uninstall.exe"
   DeleteRegKey HKCU "${REGKEY}"
   RMDir "$INSTDIR"
+  SetErrorLevel 0
 SectionEnd

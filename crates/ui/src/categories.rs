@@ -1107,7 +1107,9 @@ impl MessagingUi {
 							} else {
 								row
 							};
-							if active {
+							if design::glass_on(design::GLASS_ROWS) {
+								design::lens(ui, highlight.shrink2(egui::vec2(0.5, 1.5)), hovered, active, false);
+							} else if active {
 								ui.painter().rect_filled(highlight, 8, colors.selected);
 							} else if hovered {
 								ui.painter().rect_filled(

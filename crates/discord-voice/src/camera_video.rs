@@ -63,8 +63,8 @@ impl Sender {
 		enabled: bool,
 		rate: model::voice_settings::CameraFrameRate,
 	) -> Value {
-		use crate::camera::{BIT_RATE, HEIGHT, WIDTH};
-		json!({"op":12,"d":{"audio_ssrc":audio,"video_ssrc":if enabled {self.ssrc} else {0},"rtx_ssrc":if enabled {self.rtx} else {0},"streams":if enabled {vec![json!({"type":"video","rid":"100","ssrc":self.ssrc,"rtx_ssrc":self.rtx,"active":true,"quality":100,"max_bitrate":BIT_RATE,"max_framerate":rate.fps(),"max_resolution":{"type":"fixed","width":WIDTH,"height":HEIGHT}})]}else{vec![]}}})
+		use crate::camera::{camera_bitrate, HEIGHT, WIDTH};
+		json!({"op":12,"d":{"audio_ssrc":audio,"video_ssrc":if enabled {self.ssrc} else {0},"rtx_ssrc":if enabled {self.rtx} else {0},"streams":if enabled {vec![json!({"type":"video","rid":"100","ssrc":self.ssrc,"rtx_ssrc":self.rtx,"active":true,"quality":100,"max_bitrate":camera_bitrate(rate),"max_framerate":rate.fps(),"max_resolution":{"type":"fixed","width":WIDTH,"height":HEIGHT}})]}else{vec![]}}})
 	}
 	pub fn clear(&mut self) {
 		if !self.packets.is_empty() {

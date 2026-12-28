@@ -1588,6 +1588,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				let _ = state.select(model::Id(38));
 			}
 			let mut messaging = ui::MessagingUi::default();
+			if page == "dm-intro" && args.iter().any(|arg| arg == "--existing-call") {
+				state.demo = false;
+				state.gateway_connected = true;
+				state.auth = client_core::auth::AuthState::Authenticated;
+				messaging.voice_available = true;
+				state.apply_voice(client_core::voice::Event::Call {
+					channel: model::Id(22),
+					ringing: Some(vec![]),
+					participants: None,
+					unavailable: false,
+				});
+			}
 			if styled {
 				messaging.cosmetics.name_styles = true;
 			}

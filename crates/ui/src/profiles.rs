@@ -3760,7 +3760,21 @@ fn card_view(
 		}
 		_ => bounds,
 	};
-	let theme = Theme::new(&colors, data.and_then(|d| shown_theme_colors(ui.ctx(), d)));
+	let follow = design::glass_on(design::GLASS_PROFILE);
+	let mut theme = Theme::new(&colors, if follow { None } else { data.and_then(|d| shown_theme_colors(ui.ctx(), d)) });
+	let [start, end] = design::window_palette(ui).backdrop.unwrap_or([colors.accent, colors.sidebar]);
+	if follow {
+		let base = colors.surface.to_opaque();
+		theme.card = design::mix(base, start.to_opaque(), 0.19);
+		theme.gradient = Some((theme.card, design::mix(base, end.to_opaque(), 0.48)));
+		theme.panel = design::mix(theme.card, colors.base, 0.54);
+		theme.muted = colors.muted;
+		theme.text = colors.text_strong;
+		theme.chip = design::mix(theme.panel, colors.text, 0.09);
+		theme.chip_hover = design::mix(theme.panel, colors.text, 0.17);
+		theme.border = design::mix(theme.card, colors.text, 0.24);
+		theme.divider = theme.border;
+	}
 	// The board column sits on the modal, not the profile theme, so it keeps app colors.
 	let panel_theme = Theme::new(&colors, None);
 	let guild = state
@@ -3930,7 +3944,21 @@ fn card_view(
 				se: 0,
 			}
 		};
-		if let Some(data) = data {
+		if follow && !has_banner {
+			let a = design::mix(theme.card, colors.accent, 0.44);
+			let b = design::mix(theme.card, start.to_opaque(), 0.78);
+			ui.painter().rect_filled(banner, top_corners, b);
+			for i in 0..48 {
+				let t = i as f32 / 48.0;
+				let x = banner.left() + t * banner.width();
+				ui.painter().with_clip_rect(banner.with_min_x(x).with_max_x(x + banner.width()/48.0 + 0.5))
+					.rect_filled(banner, top_corners, design::mix(a,b,t));
+			}
+			let painter = ui.painter().with_clip_rect(banner.shrink(1.0));
+			for i in 0..3 {
+				painter.circle_stroke(banner.center_bottom() + vec2(20.0 + i as f32 * 22.0, banner.height()*0.88), banner.height()*1.35, egui::Stroke::new(1.5, Color32::from_white_alpha(55)));
+			}
+		} else if let Some(data) = data {
 			avatars.paint_banner(ui, data, banner, top_corners, state.demo);
 		} else {
 			ui.painter().rect_filled(banner, top_corners, colors.raised);

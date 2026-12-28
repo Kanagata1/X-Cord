@@ -1676,7 +1676,26 @@ impl Capture {
 			self.reset();
 			return;
 		}
+		// An interface may expose one connected microphone as a stereo pair.
+		// Avoid attenuating it by 6 dB, or cancelling an inverted duplicate.
+		let single = if channels == 2 && data.len() >= 64 {
+			let (mut l, mut r, mut sum) = (0.0f32, 0.0f32, 0.0f32);
+			for pair in data.chunks_exact(2) {
+				let a = pair[0].to_sample::<f32>();
+				let b = pair[1].to_sample::<f32>();
+				l += a*a;
+				r += b*b;
+				sum += (a+b)*(a+b);
+			}
+			if l > 0.0 && (r < l*0.0001 || sum < (l+r)*0.01) { Some(0) }
+			else if r > 0.0 && l < r*0.0001 { Some(1) }
+			else { None }
+		} else { None };
 		for frame in data.chunks_exact(channels) {
+			if let Some(index) = single {
+				self.sample(amplify(frame[index].to_sample::<f32>(), 1.0));
+				continue;
+			}
 			// Multichannel virtual devices (e.g. BlackHole 16ch) carry the source on
 			// the first pair; averaging every channel would dilute it with silence.
 			let frame = if channels > 8 { &frame[..2] } else { frame };
@@ -2292,6 +2311,19 @@ mod tests {
 			audio.set_microphone_paused(false);
 			assert!(audio.gate.wants_input() && !audio.gate.capture());
 			assert_eq!(audio.gate.revision.load(Ordering::Acquire), next);
+		}
+	}
+
+	#[test]
+	fn stereo_mic_preserves_one_connected_channel_and_inverted_pairs() {
+		for (left,right,expected) in [(0.5f32,0.0,0.5),(0.0,0.5,0.5),(0.5,-0.5,0.5),(0.5,0.25,0.375),(0.0,0.0,0.0)] {
+			let audio = audio_without_devices();
+			audio.set_ready(true);
+			assert!(audio.gate.acknowledge(audio.gate.revision.load(Ordering::Acquire)));
+			let (send, mut received) = rtrb::RingBuffer::new(8);
+			let mut capture = Capture::new(48_000, send);
+			capture.process(&[left,right].repeat(961), 2, &audio.gate);
+			assert!(received.pop().unwrap().iter().all(|v| (v-expected).abs() < 0.001));
 		}
 	}
 

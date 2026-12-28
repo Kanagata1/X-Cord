@@ -71,7 +71,7 @@ impl Variant {
 	];
 	pub fn label(self) -> &'static str {
 		match self {
-			Variant::Standard => "X-Cord",
+			Variant::Standard => "Liquid Glass",
 			Variant::Eclipse => "Eclipse",
 			Variant::Slate => "Slate",
 			Variant::Nightfall => "Nightfall",
@@ -670,7 +670,14 @@ impl MessageCardSurface {
 	}
 }
 
+pub(crate) fn liquid(ui: &egui::Ui) -> bool {
+	ui.visuals().dark_mode && variant() == Variant::Standard && EXTENSION_THEME.get().is_none()
+}
 pub fn glass(ui: &egui::Ui, color: Color32) -> (Color32, Stroke) {
+	if liquid(ui) {
+		let shade = mix(color.to_opaque(), rgb(0x10162e), 0.63);
+		return (shade.gamma_multiply(0.85), Stroke::new(1.0, Color32::from_white_alpha(92)));
+	}
 	let behind = u16::from(chat_alpha(ui));
 	if behind == 255 {
 		return (color, Stroke::NONE);
@@ -697,7 +704,7 @@ fn hairline(ui: &egui::Ui) -> Stroke {
 pub fn glass_frame(ui: &egui::Ui, color: Color32, margin: egui::Margin) -> egui::Frame {
 	let (fill, _) = glass(ui, color);
 	// Messages run right up to the composer, so it is outlined over opaque chat too.
-	let edge = hairline(ui);
+	let edge = if liquid(ui) { Stroke::new(1.0, Color32::from_white_alpha(105)) } else { hairline(ui) };
 	let inset = edge.width as i8;
 	egui::Frame::new()
 		.fill(fill)
@@ -963,7 +970,7 @@ pub fn colors(dark: bool, variant: Variant) -> Palette {
 	let mut palette = resolved_colors(dark, variant);
 	if variant == Variant::Standard && EXTENSION_THEME.get().is_none() {
 		palette.backdrop = Some(if dark {
-			[rgb(0x282044), rgb(0x111422)]
+			[rgb(0x514295), rgb(0x111535)]
 		} else {
 			[rgb(0xe4ddff), rgb(0xf4f3fc)]
 		});
@@ -976,7 +983,7 @@ pub fn colors(dark: bool, variant: Variant) -> Palette {
 			&mut palette.surface,
 		] {
 			let [r, g, b, _] = surface.to_srgba_unmultiplied();
-			*surface = Color32::from_rgba_unmultiplied(r, g, b, 238);
+			*surface = Color32::from_rgba_unmultiplied(r, g, b, if dark { 74 + STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10] / 2 } else { 185 });
 		}
 	}
 	let (enabled, transparency, _) = window_effects();
@@ -1146,7 +1153,21 @@ fn with_stage_alpha(color: Color32) -> Color32 {
 	Color32::from_rgba_unmultiplied(r, g, b, (u16::from(a) * 75 / 100) as u8)
 }
 pub(crate) fn control_colors(dark: bool, variant: Variant) -> Palette {
-	opaque_surfaces(resolved_colors(dark, variant))
+	let mut p = opaque_surfaces(resolved_colors(dark, variant));
+	if dark && variant == Variant::Standard && EXTENSION_THEME.get().is_none() {
+		p.base = rgb(0x15162f);
+		p.sidebar = rgb(0x20203f);
+		p.chat = rgb(0x191b36);
+		p.surface = rgb(0x252747);
+		p.raised = mix(rgb(0x212644), p.accent, 0.095);
+		p.hover = rgb(0x41446a);
+		p.selected = mix(rgb(0x282e50), p.accent, 0.26);
+		p.border = rgb(0x63668a);
+		p.text = rgb(0xedeeff);
+		p.text_strong = Color32::WHITE;
+		p.muted = rgb(0xd0d4ed);
+	}
+	p
 }
 pub fn window_palette(ui: &egui::Ui) -> Palette {
 	colors(ui.visuals().dark_mode, variant())
@@ -1169,6 +1190,70 @@ fn opaque_surfaces(mut palette: Palette) -> Palette {
 	}
 	palette
 }
+pub const GLASS_DEFAULT: [u8; 11] = [0, 181, 155, 255, 166, 160, 68, 172, 0, 145, 130];
+thread_local! {
+	static STYLE_GLASS: std::cell::Cell<Option<[u8;11]>> = const { std::cell::Cell::new(None) };
+}
+pub fn set_glass_style(style: Option<[u8;11]>) { STYLE_GLASS.set(style); }
+pub fn glass_hsv(values: &[u8]) -> Color32 {
+	let h = f32::from(values[0]) / 255.0;
+	let s = f32::from(values[1]) / 255.0;
+	let v = f32::from(values[2]) / 255.0;
+	let channel = |n: f32| {
+		let k = (n + h * 6.0) % 6.0;
+		(255.0 * v * (1.0 - s * k.min(4.0 - k).clamp(0.0, 1.0))).round() as u8
+	};
+	Color32::from_rgb(channel(5.0),channel(3.0),channel(1.0))
+}
+pub const GLASS_ROWS: u8 = 1;
+pub const GLASS_ICONS: u8 = 2;
+pub const GLASS_NAMES: u8 = 4;
+pub const GLASS_PROFILE: u8 = 8;
+thread_local! {
+	static GLASS_DISABLED: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+pub fn set_glass_disabled(bits: u8) { GLASS_DISABLED.set(bits); }
+pub(crate) fn glass_on(bit: u8) -> bool {
+	GLASS_DISABLED.get() & bit == 0 && (bit == GLASS_PROFILE ||
+		(variant() == Variant::Standard && EXTENSION_THEME.get().is_none()))
+}
+
+pub(crate) fn lens(ui: &egui::Ui, rect: egui::Rect, hot: bool, selected: bool, round: bool) {
+	if !ui.is_rect_visible(rect) || !rect.is_positive() { return; }
+	let p = palette(ui);
+	let dark = ui.visuals().dark_mode;
+	let shine = if dark { Color32::WHITE } else { p.accent };
+	let radius = if round { rect.height() / 2.0 } else { 13.0 };
+	let fill = if dark && !round {
+		if selected { mix(rgb(0x252948), p.accent, 0.34).gamma_multiply(0.91) }
+		else { rgb(0x10152e).gamma_multiply(if hot { 0.36 } else { 0.56 }) }
+	} else if selected { mix(p.accent, shine, 0.32).gamma_multiply(0.45) }
+		else { shine.gamma_multiply(if hot { 0.14 } else { 0.045 }) };
+	let edge = shine.gamma_multiply((if selected { 0.64 } else if hot { 0.46 } else { 0.15 }) * f32::from(STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[9]) / 160.0);
+	ui.painter().rect(rect, radius, fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+	let inner = rect.shrink(1.5);
+	if inner.is_positive() {
+		let glint = if selected || hot { 76 } else { 28 };
+		for (depth, alpha) in [(1.0, glint), (3.0, glint / 3), (6.0, glint / 7)] {
+			ui.painter().with_clip_rect(inner.with_max_y(inner.top() + depth))
+				.rect_filled(inner, radius, Color32::from_white_alpha(alpha));
+		}
+	}
+	if selected && !round {
+		ui.painter().rect_filled(egui::Rect::from_center_size(rect.left_center()+egui::vec2(2.0,0.0),egui::vec2(3.0,rect.height()*0.48)), 2, shine);
+	}
+}
+
+pub(crate) fn rail_rim(ui: &egui::Ui, face: egui::Rect, radius: u8, lit: f32) {
+	let p = ui.painter();
+	let rim = face.expand(0.85);
+	let r = radius + 1;
+	p.rect_stroke(rim.expand(0.8), r+1, Stroke::new(1.0, Color32::from_black_alpha(96)), egui::StrokeKind::Outside);
+	p.rect_stroke(rim, r, Stroke::new(1.15, Color32::from_white_alpha((128.0 + 92.0 * lit) as u8)), egui::StrokeKind::Inside);
+	p.with_clip_rect(rim.with_max_y(rim.top()+rim.height()*0.32))
+		.rect_stroke(rim, r, Stroke::new(1.3, Color32::from_white_alpha(180)), egui::StrokeKind::Inside);
+}
+
 pub fn paint_backdrop(ctx: &egui::Context) {
 	let dark = ctx.theme() == egui::Theme::Dark;
 	let palette = colors(dark, variant());
@@ -1228,22 +1313,32 @@ pub fn paint_backdrop(ctx: &egui::Context) {
 	});
 }
 
-fn paint_xcord_glass(
+pub(crate) fn paint_xcord_glass(
 	painter: &egui::Painter,
 	rect: egui::Rect,
 	top: Color32,
 	bottom: Color32,
 	dark: bool,
 ) {
-	const X: u32 = 40;
-	const Y: u32 = 24;
+	const X: u32 = 150;
+	const Y: u32 = 100;
+	let lens = painter.ctx().pointer_hover_pos().map_or(egui::vec2(0.18, 0.10), |p| (p - rect.min) / rect.size());
+	let custom = STYLE_GLASS.get().filter(|v| v[1..7] != GLASS_DEFAULT[1..7]);
+	let options = STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT);
+	let tint = glass_hsv(&options[1..4]);
+	let foundation = glass_hsv(&options[4..7]);
+	let base_tone = if dark { mix(rgb(0x08091a), foundation, 0.62) } else { mix(Color32::WHITE, foundation, 0.18) };
+	let motion = if options[8] != 0 && options[0] == 0 && painter.ctx().input(|i| i.focused) {
+		painter.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+		(painter.ctx().input(|i| i.time) * f64::from(options[8]) * 0.004).sin() as f32 * 0.11
+	} else { 0.0 };
 	let mut mesh = egui::Mesh::default();
 	for j in 0..=Y {
 		for i in 0..=X {
 			let u = i as f32 / X as f32;
 			let v = j as f32 / Y as f32;
-			let x = (u - 0.18) / 0.55;
-			let y = (v - 0.10) / 0.58;
+			let x = (u - lens.x) / 0.55;
+			let y = (v - lens.y) / 0.58;
 			let r2 = x * x + y * y;
 			let (mut su, mut sv) = (u, v);
 			let mut shine = 0.0;
@@ -1263,7 +1358,26 @@ fn paint_xcord_glass(
 				shine = (light.powi(22) * 0.20 + fresnel * 0.18) * fade;
 			}
 			let color = mix(
-				mix(top, bottom, ((su + sv) * 0.5).clamp(0.0, 1.0)),
+				{
+					let base = if custom.is_some() { mix(base_tone, tint, (1.0 - su) * 0.22) }
+						else { mix(top.to_opaque(), bottom.to_opaque(), (su + sv) * 0.5) };
+					let arc = sv - 0.64 - 0.26 * (su * 5.3 + 0.45).sin();
+					let band = (-arc * arc * 24.0).exp();
+					let rim = (-arc.abs() * 65.0).exp();
+					let hue = if custom.is_some() { tint } else { mix(tint, rgb(0x48cbff), (su * 7.0).sin().abs()) };
+					let strength = (if dark { 0.82 } else { 0.34 }) * (f32::from(options[7])/172.0).clamp(1.0,1.2);
+					let wash = mix(base, hue, band * strength);
+					if dark {
+						// Two curved folds with a broad reflection and a narrow bright edge.
+						let fold = motion + su + sv * 0.49 + 0.075 * (sv * 6.0 + su * 3.0).sin();
+						let ridge = |d: f32, w: f32| (-(d / w).powi(2)).exp();
+						let reflection = ridge(fold - 0.42, 0.071) + ridge(fold - 1.14, 0.105);
+						let silk = ridge(fold - 0.36, 0.017) + ridge(fold - 1.04, 0.021);
+						let shade = mix(wash, rgb(0x070b22), 0.48 + 0.24 * (fold * 19.0).cos());
+						let iridescent = mix(shade, mix(tint, if custom.is_some() { foundation } else { rgb(0x92e4ff) }, sv), reflection * 0.87);
+						mix(iridescent, rgb(0xe4eaff), (silk * 0.58 + rim * 0.35).min(1.0))
+					} else { mix(wash, Color32::WHITE, rim * 0.38) }
+				},
 				if dark {
 					Color32::from_rgb(180, 161, 255)
 				} else {
@@ -1273,7 +1387,11 @@ fn paint_xcord_glass(
 			);
 			mesh.colored_vertex(
 				rect.min + egui::vec2(u * rect.width(), v * rect.height()),
-				color,
+				match options[0] {
+					1 => base_tone,
+					2 => mix(base_tone, tint, (su + sv) * if dark { 0.29 } else { 0.12 }),
+					_ => mix(base_tone, color, (f32::from(options[7])/172.0).min(1.0)),
+				}.gamma_multiply(f32::from(top.a()) / 255.0),
 			);
 			if i > 0 && j > 0 {
 				let d = j * (X + 1) + i;
@@ -2050,6 +2168,20 @@ pub fn secondary_button_width(ui: &egui::Ui, label: &str, min: f32) -> f32 {
 		.x;
 	(text + 48.0).max(min)
 }
+fn paint_button_surface(ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, fill: Color32, stroke: Stroke) {
+	let painter = ui.painter();
+	if variant() == Variant::Standard && EXTENSION_THEME.get().is_none() {
+		let glow = ui.ctx().animate_bool(response.id.with("glass"), response.hovered());
+		let radius = (rect.height() * 0.46) as u8;
+		painter.rect(rect, radius, fill, stroke, egui::StrokeKind::Inside);
+		painter.rect_stroke(rect, radius, Stroke::new(1.0, Color32::from_white_alpha((65.0 + glow * 95.0) as u8)), egui::StrokeKind::Inside);
+		let cap = rect.shrink(2.0);
+		painter.with_clip_rect(cap.with_max_y(cap.center().y)).rect_filled(cap, radius.saturating_sub(2), Color32::from_white_alpha((16.0 + glow * 22.0) as u8));
+	} else {
+		painter.rect(rect, 8, fill, stroke, egui::StrokeKind::Inside);
+	}
+}
+
 fn wide_button(
 	ui: &mut egui::Ui,
 	label: &str,
@@ -2096,7 +2228,7 @@ fn wide_button(
 		text.gamma_multiply(0.6)
 	};
 	let painter = ui.painter();
-	painter.rect(rect, 8, fill, stroke, egui::StrokeKind::Inside);
+	paint_button_surface(ui, &response, rect, fill, stroke);
 	if response.has_focus() {
 		painter.rect_stroke(
 			rect.expand(2.0),
@@ -2951,7 +3083,10 @@ pub fn switch(
 		ui.style().animation_time * 1.25,
 		egui::emath::easing::cubic_out,
 	);
-	let mut fill = p.base.lerp_to_gamma(p.accent, on);
+	let frosted = liquid(ui) && crate::settings_page::active();
+	let mut fill = if frosted {
+		rgb(0x474866).lerp_to_gamma(rgb(0xf2f1ff), on)
+	} else { p.base.lerp_to_gamma(p.accent, on) };
 	if !ui.is_enabled() {
 		fill = fill.gamma_multiply(0.4);
 	}
@@ -2966,7 +3101,11 @@ pub fn switch(
 		egui::lerp((pill.left() + 12.0)..=(pill.right() - 12.0), on),
 		pill.center().y,
 	);
-	painter.circle_filled(knob, 9.0, Color32::WHITE);
+	if frosted {
+		painter.circle_filled(knob + egui::vec2(0.0, 1.0), 9.5, Color32::from_black_alpha(55));
+		painter.circle_filled(knob, 9.0, Color32::WHITE.lerp_to_gamma(rgb(0x302a63), on));
+		painter.circle_filled(knob - egui::vec2(2.0, 3.0), 3.5, Color32::from_white_alpha(33));
+	} else { painter.circle_filled(knob, 9.0, Color32::WHITE); }
 	if response.has_focus() {
 		painter.rect_stroke(
 			pill.expand(3.0),
@@ -3052,7 +3191,7 @@ fn sized_button(ui: &mut egui::Ui, label: &str, kind: ButtonKind, full: bool) ->
 		fill
 	};
 	let painter = ui.painter();
-	painter.rect(rect, 8, fill, stroke, egui::StrokeKind::Inside);
+	paint_button_surface(ui, &response, rect, fill, stroke);
 	if response.has_focus() {
 		painter.rect_stroke(
 			rect.expand(2.0),
@@ -3277,6 +3416,12 @@ pub fn list_height(ui: &egui::Ui, reserved: f32) -> f32 {
 
 pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 	if crate::settings_page::active() {
+		if liquid(ui) {
+			return egui::Frame::new().fill(Color32::from_rgba_unmultiplied(13,16,42,158))
+				.stroke(Stroke::new(1.0, Color32::from_white_alpha(81)))
+				.corner_radius(16).inner_margin(egui::Margin::symmetric(14,10))
+				.show(ui, |ui| { ui.set_width(ui.available_width()); add(ui) }).inner;
+		}
 		return ui.scope(add).inner;
 	}
 	let p = palette(ui);

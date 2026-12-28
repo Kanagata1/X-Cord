@@ -847,7 +847,11 @@ impl Avatars {
 	) -> TextureHandle {
 		let physical = rect.width().max(rect.height()) * ctx.pixels_per_point();
 		let source = full.resolution()[0].max(full.resolution()[1]) as u32;
-		let Some(edge) = crate::resample::fitted_edge(source, physical) else {
+		let portrait = is_still_avatar_key(key) || key.starts_with("guild-") || key.starts_with("member-avatar-");
+		let target = if portrait && physical >= 12.0 && physical <= 128.0 && physical < source as f32 {
+			Some(physical.round() as u32)
+		} else { crate::resample::fitted_edge(source, physical) };
+		let Some(edge) = target else {
 			return full.clone();
 		};
 		let pass = ctx.cumulative_pass_nr();
@@ -864,7 +868,26 @@ impl Avatars {
 		let Some(pixels) = self.raster_pixels(key, animated) else {
 			return full.clone();
 		};
-		let image = crate::resample::downscale(&pixels, edge);
+		let mut image = crate::resample::downscale(&pixels, edge);
+		if portrait && !animated {
+			let [w,h] = image.resolution();
+			let src = image.pixels().to_vec();
+			let dst = image.pixels_mut();
+			for y in 1..h.saturating_sub(1) {
+				for x in 1..w.saturating_sub(1) {
+					let i = y*w+x;
+					let [r,g,b,a] = src[i].to_array();
+					if a != 255 { continue; }
+					let gray = (r as f32*0.3 + g as f32*0.59 + b as f32*0.11).round();
+					let channel = |k: usize, v: u8| {
+						let avg = [i-1,i+1,i-w,i+w].iter().map(|&j| src[j].to_array()[k] as f32).sum::<f32>()*0.25;
+						let v = v as f32;
+						(v + (v-gray)*0.09 + ((v-avg)*0.32).clamp(-12.0,12.0)).round() as u8
+					};
+					dst[i] = egui::Color32::from_rgb(channel(0,r),channel(1,g),channel(2,b));
+				}
+			}
+		}
 		self.store_fit(ctx, key, edge, frame, image)
 	}
 	fn store_fit(
@@ -2007,14 +2030,9 @@ impl Avatars {
 		selected: bool,
 		demo: bool,
 	) -> egui::Response {
-		self.guild_avatar(
-			ui,
-			guild,
-			selected,
-			demo,
-			crate::notifications::RAIL_TILE,
-			false,
-		)
+		let response = self.guild_avatar(ui, guild, selected, demo, crate::notifications::RAIL_TILE, false);
+
+		response
 	}
 	pub fn paint_guild(
 		&mut self,
@@ -2103,6 +2121,9 @@ impl Avatars {
 			// Rests rounder and morphs to the squircle when hovered or selected, like Discord.
 			let radius = egui::lerp(size * 0.4..=squircle, lit).round() as u8;
 			self.paint_guild_face(ui, guild, face, demo, lit, radius);
+			if crate::design::glass_on(crate::design::GLASS_ICONS) {
+				crate::design::rail_rim(ui, face, radius, lit);
+			}
 		}
 		response.widget_info(|| {
 			egui::WidgetInfo::selected(
@@ -2424,6 +2445,9 @@ impl Avatars {
 			.layout()
 			.align_size_within_rect(egui::Vec2::splat(size), response.rect);
 		self.paint_user(ui, user, size, rect, demo);
+		if size >= 20.0 && crate::design::glass_on(crate::design::GLASS_ICONS) {
+			crate::design::lens(ui, rect.expand(1.0), response.hovered(), false, true);
+		}
 		response.widget_info(|| {
 			if opens_profile {
 				egui::WidgetInfo::labeled(

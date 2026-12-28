@@ -3597,7 +3597,7 @@ impl MessagingUi {
 				// is already loaded, under a dark overlay that keeps the avatar readable;
 				// without one the tile keeps its plain fill.
 				let guild = (entry.guild.0 != 0).then_some(entry.guild);
-				match state.tile_profile(entry.participant.user, guild) {
+				match state.tile_profile(entry.participant.user, guild).filter(|p| p.banner_url().is_some()) {
 					Some(profile) => {
 						profile_art = true;
 						self.avatars.paint_banner(
@@ -3611,11 +3611,18 @@ impl MessagingUi {
 							.rect_filled(rect, 8, egui::Color32::from_black_alpha(96));
 					}
 					None => {
-						ui.painter().rect_filled(rect, 8, TILE_FILL);
+						let base = design::mix(colors.chat, colors.accent, 0.18);
+						ui.painter().rect_filled(rect, 10, base);
+						let center = rect.center() - egui::vec2(0.0, if compact { 0.0 } else { 10.0 });
+						for i in (1..=16).rev() {
+							let radius = size.x.min(size.y) * 0.44 * i as f32 / 16.0;
+							ui.painter().circle_filled(center, radius, colors.accent.gamma_multiply(0.045));
+						}
+						ui.painter().rect_stroke(rect, 10, egui::Stroke::new(1.0, egui::Color32::from_white_alpha(66)), egui::StrokeKind::Inside);
 					}
 				}
 			} else {
-				ui.painter().rect_filled(rect, 8, TILE_FILL);
+				ui.painter().rect_filled(rect, 8, design::mix(colors.chat, colors.accent, 0.12));
 			}
 		}
 		if let Some((id, image, mirror)) = video {
@@ -4644,13 +4651,10 @@ impl MessagingUi {
 			crate::i18n::translate("screen-body-frame-rate"),
 			15.0,
 		));
-		let selected = usize::from(self.voice_camera_rate == CameraFrameRate::Fps30);
-		if let Some(selected) = design::segmented(ui, &["15 fps", "30 fps"], selected) {
-			self.voice_camera_rate = if selected == 0 {
-				CameraFrameRate::Fps15
-			} else {
-				CameraFrameRate::Fps30
-			};
+		let rates = [CameraFrameRate::Fps15, CameraFrameRate::Fps30, CameraFrameRate::Fps60];
+		let selected = rates.iter().position(|rate| *rate == self.voice_camera_rate).unwrap_or(1);
+		if let Some(selected) = design::segmented(ui, &["15 fps", "30 fps", "60 fps"], selected) {
+			self.voice_camera_rate = rates[selected];
 		}
 		ui.horizontal(|ui| {
 			ui.spacing_mut().item_spacing.x = 4.0;
@@ -5724,6 +5728,40 @@ impl MessagingUi {
 			.map(|call| call.channel)
 	}
 
+	fn join_glass_button(ui: &mut egui::Ui) -> egui::Response {
+		use egui::{Color32, Rect, Stroke, vec2};
+		let label = crate::i18n::translate("voice-call-bar-join-call");
+		let ink = Color32::from_rgb(6, 39, 49);
+		let font = egui::FontId::new(14.0, design::semibold_family(ui.ctx()));
+		let text = ui.painter().layout_no_wrap(label.clone(), font, ink);
+		let full = text.size().x + 59.0;
+		let compact = ui.available_width() < full + 64.0;
+		let size = vec2(if compact { 42.0 } else { full }, 40.0);
+		let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+		response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
+		let hot = ui.ctx().animate_bool(response.id.with("join-glow"), response.hovered() || response.has_focus());
+		let p = ui.painter();
+		let mint = Color32::from_rgb(97, 233, 202);
+		let fill = mint.lerp_to_gamma(Color32::from_rgb(175, 255, 234), hot);
+		let face = if response.is_pointer_button_down_on() { rect.shrink(1.0) } else { rect };
+		for i in 1..=4 {
+			p.rect_stroke(face.expand(i as f32), 20+i, Stroke::new(1.0, mint.gamma_multiply((0.055+hot*0.04)*(5-i) as f32)), egui::StrokeKind::Inside);
+		}
+		p.rect_filled(face, 20, fill);
+		for i in 0..10 {
+			let clip = face.with_min_y(face.top()+i as f32*2.0).with_max_y(face.top()+i as f32*2.0+2.0);
+			p.with_clip_rect(clip).rect_filled(face, 20, Color32::from_white_alpha(90-i*9));
+		}
+		p.rect_stroke(face, 20, Stroke::new(1.2, Color32::from_white_alpha(215)), egui::StrokeKind::Inside);
+		let center = if compact { rect.center() } else { rect.left_center()+vec2(23.0,0.0) };
+		crate::icons::paint(p, crate::icons::Icon::Phone, Rect::from_center_size(center,vec2(19.0,19.0)),ink);
+		if !compact {
+			p.galley(rect.left_center()+vec2(40.0,-text.size().y*0.5), text, ink);
+		}
+		if response.has_focus() { p.rect_stroke(rect.expand(3.0), 23, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Outside); }
+		if compact { response.on_hover_text(label) } else { response }
+	}
+
 	pub(super) fn call_bar(
 		&mut self,
 		ui: &mut egui::Ui,
@@ -5893,9 +5931,8 @@ impl MessagingUi {
 			egui::Panel::top("dm-incoming")
 				.show_separator_line(false)
 				.frame(
-					egui::Frame::new()
-						.fill(colors.raised)
-						.inner_margin(egui::Margin::symmetric(16, 10)),
+					crate::design::glass_frame(ui, colors.raised, egui::Margin::symmetric(16, 10))
+						.corner_radius(15),
 				)
 				.show(ui, |ui| {
 					ui.horizontal(|ui| {
@@ -5937,6 +5974,8 @@ impl MessagingUi {
 									unavailable.is_none(),
 									"voice-answer",
 								)
+							} else if design::liquid(ui) {
+								ui.add_enabled_ui(unavailable.is_none(), Self::join_glass_button).inner
 							} else {
 								ui.add_enabled(
 									unavailable.is_none(),

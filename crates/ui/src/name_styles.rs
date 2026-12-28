@@ -52,12 +52,14 @@ pub(crate) fn label(
 	} else {
 		crate::emoji::name_spans(text)
 	};
+	let glow = crate::design::glass_on(crate::design::GLASS_NAMES) && ui.visuals().dark_mode && colors.is_none();
+	let fallback = if glow { Color32::WHITE } else { fallback };
 	let Some(style) = style else {
 		let size = ui.fonts_mut(|fonts| fonts.row_height(&font));
 		let galley = crate::role_names::galley_with_emoji(
 			ui, text, font, colors, background, fallback, width, &spans,
 		);
-		if spans.is_empty() {
+		if spans.is_empty() && !glow {
 			return ui.add(
 				egui::Label::new(galley)
 					.truncate()
@@ -88,6 +90,11 @@ pub(crate) fn label(
 			} else {
 				egui::Stroke::NONE
 			};
+			if glow {
+				for offset in [egui::vec2(-1.0,0.0),egui::vec2(1.0,0.0),egui::vec2(0.0,-1.0),egui::vec2(0.0,1.0)] {
+					ui.painter().galley_with_override_text_color(pos + offset, galley.clone(), Color32::from_white_alpha(26));
+				}
+			}
 			paint_name_text(
 				ui,
 				&response,
