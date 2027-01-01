@@ -39,6 +39,8 @@ mod native_login;
 mod network;
 mod notification_runtime;
 mod notification_sounds;
+mod soundpad;
+mod ink;
 #[cfg(feature = "demo")]
 mod onboarding_demo;
 mod pointer;
@@ -1072,7 +1074,8 @@ struct Desktop {
 	_demo_textures: Vec<egui::TextureHandle>,
 	demo_video_autoplay: Option<bool>,
 	notifications: platform::notifications::Notifications,
-	notification_runtime: notification_runtime::Runtime,
+	pad:soundpad::Runtime,
+ notification_runtime: notification_runtime::Runtime,
 	uploads: uploads::Uploads,
 	interaction_files: interaction_uploads::Files,
 	group_icon: group_icon::GroupIcon,
@@ -2828,6 +2831,7 @@ impl Desktop {
 			captcha: captcha::Captcha::default(),
 			connection: None,
 			state,
+            pad: Default::default(),
 			messaging,
 			rpc_invite_seen: 0,
 			pointer: pointer::Pointer::default(),
@@ -3679,12 +3683,7 @@ impl Desktop {
 		}
 	}
 	fn sync_reduced_motion(&self, ctx: &egui::Context) {
-		let reduced = match self.messaging.reduce_motion {
-			model::ReduceMotion::System => self.reduced_motion.on(),
-			model::ReduceMotion::On => true,
-			model::ReduceMotion::Off => false,
-		};
-		ui::design::set_reduced_motion(ctx, reduced);
+		self.messaging.sync_motion(ctx, self.reduced_motion.on());
 	}
 	fn persist_account_presence(&mut self) {
 		if !self.presence_authoritative || self.state.demo || self.fixture_only {
@@ -5545,7 +5544,8 @@ impl Desktop {
 				}
 			}
 		}
-		if let Some(text) = self.messaging.speech_requested.take() {
+		if !cfg!(windows) && !self.messaging.reading_in(&self.state) {self.speech.stop();}
+        if let Some(text) = self.messaging.platform_speech(&self.state) {
 			self.speech.speak(&text);
 		}
 		if let Some(worker) = &mut self.avatars {
@@ -6144,8 +6144,14 @@ impl Desktop {
 			{
 				self.forget_cached_account();
 			}
-			self.state.apply(event);
-			if let Some(message) = takeover_notice {
+			let read_id=match &event.event {
+                Event::Message(m) if self.state.selected==Some(m.channel)
+                    && self.state.timeline.get(m.id).is_none() && self.state.generation==event.generation => Some(m.id),
+                _=>None,
+            };
+            self.state.apply(event);
+            if let Some(id)=read_id { self.messaging.incoming_readout(ctx,&self.state,id); }
+            if let Some(message) = takeover_notice {
 				self.messaging
 					.toasts
 					.push(ui::design::Level::Info, ui::i18n::translate(message));
@@ -6830,6 +6836,13 @@ impl eframe::App for Desktop {
 			if self.monitor_geometry != Some(geometry) {
 				self.monitor_geometry = Some(geometry);
 				self.monitor_period = self.refresh_monitor();
+				if !self.fixture_only && self.app_settings.loaded
+					&& !self.messaging.steady_refresh_prompted
+					&& self.monitor_period.is_some_and(|p| p < Duration::from_millis(10))
+				{
+					self.messaging.steady_refresh_rate = true;
+					self.messaging.steady_refresh_prompted = true;
+				}
 			}
 		}
 		// The client identity says whether the app is in use: focused, or in a connected call.
@@ -7186,7 +7199,12 @@ impl eframe::App for Desktop {
 			|| ctx.input(|input| input.viewport().minimized == Some(true));
 		let active = self.state.user.is_some()
 			&& (self.state.demo || self.state.auth == AuthState::Authenticated);
-		match media_stop(active, hidden_or_closing, minimized) {
+		if !active || hidden_or_closing || minimized || window_visible==Some(false)
+            || ctx.input(|i| !i.focused || i.viewport().visible()==Some(false)) {
+            self.messaging.suspend_readout();
+            self.speech.stop();
+        }
+        match media_stop(active, hidden_or_closing, minimized) {
 			MediaStop::Everything => {
 				self.audio.stop();
 				self.messaging.audio().stop();
@@ -7354,22 +7372,21 @@ impl eframe::App for Desktop {
 		if self.gsync.swap(false, std::sync::atomic::Ordering::Relaxed) {
 			self.messaging.gsync_detected = true;
 		}
-		// Variable refresh rate displays follow the focused window's presents, so redrawing only on
-		// change swings them between their limits and flickers (#889). The opt-in steady rate asks
-		// for the next frame within half a refresh: a Fifo present blocks until the next refresh
-		// anyway, and a surface that stops blocking (locked or occluded) cannot spin a core.
+		// Let Fifo present pace active windows. A half-frame timer can miss the next
+		// vblank at 120/144 Hz when combined with the time spent drawing.
 		if self.messaging.steady_refresh_rate
 			&& ctx.input(|input| {
 				input.focused
 					&& input.viewport().minimized != Some(true)
 					&& input.viewport().occluded != Some(true)
 			}) {
-			ctx.request_repaint_after(self.frame_period().unwrap_or(Duration::from_millis(16)) / 2);
+			ctx.request_repaint();
 		}
 	}
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		let ctx = ui.ctx().clone();
-		self.messaging.begin_animation_pass(
+		self.pad.update(&ctx,&mut self.messaging,&self.state,self.runtime.handle(),&self.window);
+        self.messaging.begin_animation_pass(
 			ctx.cumulative_pass_nr(),
 			paint_only_requester(frame).is_some(),
 		);
@@ -7392,7 +7409,10 @@ impl eframe::App for Desktop {
 		});
 		ui::design::set_glass_disabled(self.messaging.glass_disabled);
 		ui::design::set_glass_style(self.messaging.glass_style);
+		ui::design::set_optics(self.messaging.optics);
+        self.messaging.sync_workspace_style();
 		ui::design::paint_backdrop(&ctx);
+        if self.app_settings.loaded && !self.fixture_only {ui::intro_fx::show(&ctx,self.messaging.startup_fx());}
 		// A history page loading while browsing must not refuse a paste or drop.
 		let upload_allowed = self.state.user.is_some()
 			&& self.state.gateway_connected
@@ -8370,6 +8390,9 @@ impl eframe::App for Desktop {
 		#[cfg(feature = "demo")]
 		if let Some(diagnostic) = &self.rendering_demo {
 			diagnostic.show(&ctx, &self.window);
+		}
+		if !self.fixture_only && !self.state.demo && self.app_settings.loaded && !self.messaging.appearance_ready {
+			self.messaging.appearance_welcome(&ctx);
 		}
 		let appearance = ctx.options(|options| options.theme_preference);
 		#[cfg(target_os = "linux")]

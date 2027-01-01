@@ -27,7 +27,7 @@ fn permission_mutes_microphone(
 			&& !(push_to_talk && ptt_active))
 }
 
-fn microphone_muted(state: &State, call: &voice::Call, ui: &ui::MessagingUi) -> bool {
+pub(crate) fn microphone_muted(state: &State, call: &voice::Call, ui: &ui::MessagingUi) -> bool {
 	call.muted
 		|| call.stage_listen_only()
 		|| permission_mutes_microphone(
@@ -2141,19 +2141,29 @@ impl Voice {
 			let wake = ctx.clone();
 			// Numbers every encoded picture, so the transport sees any picture lost on the way.
 			let sequence = std::sync::atomic::AtomicU64::new(0);
+			let recovering = std::sync::atomic::AtomicBool::new(false);
 			let on_frame = std::sync::Arc::new(move |frame: discord_voice::camera::Frame| {
 				// Held or dropped pictures carry no H264 but still refresh the local preview.
 				let data = frame.h264;
 				if !data.is_empty() {
 					let sequence = sequence.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 					if data.len() <= discord_voice::camera_video::MAX_FRAME_BYTES {
-						let _ = send.try_send(discord_voice::camera_video::Frame {
+						let result = send.try_send(discord_voice::camera_video::Frame {
 							generation,
 							sequence,
 							keyframe: frame.keyframe,
 							timestamp: (start.elapsed().as_micros() * 90 / 1000) as u32,
 							data,
 						});
+						// A missing reference invalidates following predicted pictures.
+						// Request recovery before the transport observes the sequence gap.
+						if result.is_ok() && frame.keyframe {
+							recovering.store(false, std::sync::atomic::Ordering::Relaxed);
+						} else if matches!(result, Err(mpsc::TrySendError::Full(_)))
+							&& !recovering.swap(true, std::sync::atomic::Ordering::Relaxed)
+						{
+							discord_voice::camera::request_keyframe();
+						}
 					}
 				}
 				if let Ok(mut slot) = preview.try_lock()

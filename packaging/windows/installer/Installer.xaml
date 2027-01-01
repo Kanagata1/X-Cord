@@ -8,10 +8,7 @@
     <SolidColorBrush x:Key="Surface" Color="#101126"/>
     <SolidColorBrush x:Key="Muted" Color="#C3C4DE"/>
     <SolidColorBrush x:Key="Accent" Color="#9C8BFF"/>
-    <LinearGradientBrush x:Key="Primary" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#9186FF" Offset="0"/>
-      <GradientStop Color="#5241D1" Offset="1"/>
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Primary" Color="#6950DA"/>
     <Style x:Key="Action" TargetType="Button">
       <Setter Property="Foreground" Value="#F1F0FA"/>
       <Setter Property="Background" Value="#20FFFFFF"/>
@@ -82,17 +79,7 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <LinearGradientBrush x:Key="Rim" StartPoint="0,0" EndPoint=".4,1">
-      <GradientStop Color="#B9F5FBFF" Offset="0"/>
-      <GradientStop Color="#26ECEAFF" Offset=".45"/>
-      <GradientStop Color="#669EA4FF" Offset="1"/>
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="Wave" StartPoint="0,0" EndPoint=".22,1">
-      <GradientStop Color="#CAADF5FF" Offset="0"/>
-      <GradientStop Color="#896288FF" Offset=".27"/>
-      <GradientStop Color="#495735F5" Offset=".62"/>
-      <GradientStop Color="#08CBABFF" Offset="1"/>
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Rim" Color="#41435A"/>
   </Window.Resources>
   <Grid>
   <Border x:Name="Card" RenderTransformOrigin=".5,.5" Margin="12" Background="{StaticResource Surface}"
@@ -108,67 +95,17 @@
         <RowDefinition Height="*"/>
         <RowDefinition Height="76"/>
       </Grid.RowDefinitions>
-      <Border Grid.RowSpan="4" CornerRadius="16" IsHitTestVisible="False">
-        <Border.Background>
-          <RadialGradientBrush Center=".12,.04" GradientOrigin=".12,.04" RadiusX=".88" RadiusY=".74">
-            <GradientStop Color="#54469B" Offset="0"/>
-            <GradientStop Color="#232347" Offset=".55"/>
-            <GradientStop Color="#101126" Offset="1"/>
-          </RadialGradientBrush>
-        </Border.Background>
-      </Border>
-      <Grid Grid.Row="2" x:Name="Aurora" ClipToBounds="True" IsHitTestVisible="False">
-        <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-        <Canvas x:Name="Flow">
-          <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
-          <Path Data="M-120,160 C180,500 380,40 800,100 L800,600 H-120Z" Fill="{StaticResource Wave}" Opacity=".8"/>
-          <Path Data="M-120,210 C180,560 380,25 800,150 L800,620 H-120Z" Fill="{StaticResource Wave}"/>
-          <Path Data="M-120,260 C260,680 380,90 800,220 L800,620 H-120Z">
-            <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint=".85,.5">
-              <GradientStop Color="#122553"/><GradientStop Color="#377BFA" Offset=".31"/>
-              <GradientStop Color="#8CEFFF" Offset=".46"/><GradientStop Color="#6540EE" Offset=".62"/>
-              <GradientStop Color="#DC75EF" Offset=".86"/><GradientStop Color="#381375" Offset="1"/>
-            </LinearGradientBrush></Path.Fill>
-          </Path>
-          <Path Data="M-120,300 C260,720 380,130 800,260 L800,620 H-120Z" Fill="{StaticResource Wave}" Stroke="#99DBFFFF"/>
-          <Path Data="M-120,365 C200,200 360,620 800,290 L800,640 H-120Z" Stroke="#BBCBCFFF">
-            <Path.Fill><LinearGradientBrush StartPoint=".4,0" EndPoint=".55,.78"><GradientStop Color="#55DAF2FF"/><GradientStop Color="#842D24CA" Offset=".22"/><GradientStop Color="#101134" Offset=".91"/></LinearGradientBrush></Path.Fill>
-          </Path>
-        </Canvas>
-      </Grid>      <Border Grid.RowSpan="4" IsHitTestVisible="False" CornerRadius="16">
-        <Border.Background>
-          <RadialGradientBrush x:Name="Glint" Center=".9,.24" GradientOrigin=".9,.24" RadiusX=".45" RadiusY=".38">
-            <GradientStop Color="#3463C8FF"/><GradientStop Color="#0063C8FF" Offset="1"/>
-          </RadialGradientBrush>
-        </Border.Background>
-      </Border>
-      <Border Grid.Row="2" Margin="16,0,16,130" CornerRadius="32" BorderThickness="1.5" BorderBrush="{StaticResource Rim}" IsHitTestVisible="False">
-        <Border.Background>
-          <VisualBrush Visual="{Binding ElementName=Aurora}" Viewbox=".06,.03,.88,.68" Stretch="Fill"/>
-        </Border.Background>
-        <Border CornerRadius="30" BorderThickness="4">
-          <Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint=".45,1">
-            <GradientStop Color="#7CE5FFFF"/><GradientStop Color="#130D102B" Offset=".15"/><GradientStop Color="#22111144" Offset=".9"/><GradientStop Color="#78F4EFFF" Offset="1"/>
-          </LinearGradientBrush></Border.BorderBrush>
-          <Border.Background><LinearGradientBrush StartPoint=".1,0" EndPoint=".3,1">
-            <GradientStop Color="#72565994"/><GradientStop Color="#C916183F" Offset=".34"/>
-            <GradientStop Color="#CE161535" Offset=".81"/><GradientStop Color="#75242159" Offset="1"/>
-          </LinearGradientBrush></Border.Background>
-        </Border>
-      </Border>      <Border x:Name="TitleBar" Grid.Row="0" CornerRadius="17,17,0,0" Padding="27,14,18,8">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#22FFFFFF" Offset="0"/>
-            <GradientStop Color="#00FFFFFF" Offset="1"/>
-          </LinearGradientBrush>
-        </Border.Background>
+      <Border Grid.RowSpan="4" CornerRadius="16" Background="#131621" IsHitTestVisible="False"/>
+      <Border Grid.Row="2" Margin="16,0,16,130" CornerRadius="22" Background="#1E2131" BorderBrush="#34384B" BorderThickness="1" IsHitTestVisible="False"/>
+      <Border x:Name="TitleBar" Grid.Row="0" CornerRadius="17,17,0,0" Padding="27,14,18,8">
+
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <Border Width="49" Height="49" CornerRadius="13" Background="#28223E">
+          <Border Width="49" Height="49" CornerRadius="13" Background="Transparent">
             <Image x:Name="Logo" Width="49" Height="49" Stretch="Uniform"/>
           </Border>
           <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
@@ -267,22 +204,15 @@
   </Border>
     <Grid x:Name="Intro" Visibility="Collapsed" Width="378" Height="206" RenderTransformOrigin=".5,.5">
       <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-      <Border Margin="14,24" CornerRadius="50" BorderBrush="{StaticResource Rim}" BorderThickness="1.5">
+      <Border Margin="14,24" CornerRadius="32" BorderBrush="{StaticResource Rim}" BorderThickness="1.5">
         <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="6" Color="#100F2B" Opacity=".6"/></Border.Effect>
-        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint=".92,1">
-          <GradientStop Color="#7871DF"/><GradientStop Color="#272253" Offset=".32"/><GradientStop Color="#141431" Offset=".66"/><GradientStop Color="#494BBC" Offset="1"/>
-        </LinearGradientBrush></Border.Background>
+        <Border.Background><SolidColorBrush Color="#191C29"/></Border.Background>
         <Grid>
-          <Border CornerRadius="49" BorderThickness="4" BorderBrush="#16FFFFFF"/>
+
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid Width="86" Height="86">
               <Image Source="{Binding ElementName=Logo,Path=Source}"/>
-              <Border CornerRadius="22">
-                <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,.25" SpreadMethod="Pad">
-                  <LinearGradientBrush.RelativeTransform><TranslateTransform x:Name="Sweep" X="-1"/></LinearGradientBrush.RelativeTransform>
-                  <GradientStop Color="#00FFFFFF"/><GradientStop Color="#00FFFFFF" Offset=".25"/><GradientStop Color="#BFFFFFFF" Offset=".5"/><GradientStop Color="#00FFFFFF" Offset=".75"/><GradientStop Color="#00FFFFFF" Offset="1"/>
-                </LinearGradientBrush></Border.Background>
-              </Border>
+
             </Grid>
             <TextBlock Text="X-Cord" FontSize="43" FontWeight="SemiBold" Margin="17,0,0,0" VerticalAlignment="Center">
               <TextBlock.Foreground><LinearGradientBrush StartPoint="0,0" EndPoint=".8,1"><GradientStop Color="White"/><GradientStop Color="#E9E3FF" Offset=".6"/><GradientStop Color="#94CFFF" Offset="1"/></LinearGradientBrush></TextBlock.Foreground>

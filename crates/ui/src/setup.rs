@@ -22,6 +22,7 @@ const PILL: f32 = 36.0;
 
 impl MessagingUi {
 	pub fn preview_setup(&mut self, step: usize) {
+		self.appearance_ready = true;
 		self.setup_pending = true;
 		self.setup_step = step.min(STEPS.len() - 1);
 	}
@@ -178,6 +179,12 @@ impl MessagingUi {
 	}
 
 	fn setup_appearance(&mut self, ui: &mut egui::Ui) {
+		if let Some(n) = crate::collection::tiles(ui, true) {
+			self.apply_collection(n, ui.ctx());
+		}
+		ui.add_space(6.);
+		self.material(ui);
+		ui.add_space(8.);
 		crate::settings::theme_preference_cards(ui);
 		ui.add_space(8.0);
 		self.colour_preset_settings(ui);

@@ -27,6 +27,20 @@ fn windows_icon() {
 	let root = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
 		.join("../../packaging/windows");
 	let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+	// Read both Windows version fields from the same package version as the installer.
+	let version = env!("CARGO_PKG_VERSION");
+	let numeric = format!(
+		"{},{},{},0",
+		env!("CARGO_PKG_VERSION_MAJOR"),
+		env!("CARGO_PKG_VERSION_MINOR"),
+		env!("CARGO_PKG_VERSION_PATCH")
+	);
+	let script = out.join("xcord.rc");
+	let source = std::fs::read_to_string(root.join("xcord.rc"))
+		.expect("read Windows resources")
+		.replace("@NUMERIC_VERSION@", &numeric)
+		.replace("@VERSION@", version);
+	std::fs::write(&script, source).expect("write versioned Windows resources");
 	let (mut compiler, resource) = if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
 	{
 		let host = std::env::var("HOST").unwrap();
@@ -43,12 +57,12 @@ fn windows_icon() {
 			.arg("/nologo")
 			.arg("/fo")
 			.arg(&resource)
-			.arg("xcord.rc");
+			.arg(&script);
 		(compiler, resource)
 	} else {
 		let resource = out.join("xcord-icon.o");
 		let mut compiler = Command::new("windres");
-		compiler.args(["-i", "xcord.rc", "-o"]).arg(&resource);
+		compiler.arg("-i").arg(&script).arg("-o").arg(&resource);
 		(compiler, resource)
 	};
 	assert!(
@@ -60,4 +74,7 @@ fn windows_icon() {
 		"application icon resource compilation failed"
 	);
 	println!("cargo:rustc-link-arg-bin=x-cord={}", resource.display());
+	if std::env::var_os("CARGO_FEATURE_DEMO").is_some() {
+		println!("cargo:rustc-link-arg-examples={}", resource.display());
+	}
 }

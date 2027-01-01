@@ -770,11 +770,68 @@ impl MessagingUi {
 			ui.label(RichText::new(language.text("no-conversations")).color(colors.muted));
 		}
 		let dm_list = self.guild.is_none();
-		let row_height = if dm_list { 44.0 } else { CHANNEL_ROW };
+        let modern=dm_list && crate::nova::enabled(ui) && crate::deck::mode()!=0;
+        if modern {
+            let mut ids=Vec::with_capacity(6);
+            for row in self.channel_cache.rows.iter().take(50){
+                if let CachedRow::Channel(idx,_,_)=row{
+                    let c=&state.channels[*idx];
+                    if c.kind==1 && c.guild.is_none() && !ids.contains(&c.id) && c.recipients.len()==1 {
+                        ids.push(c.id);if ids.len()>=6 {break}
+                    }
+                }
+            }
+            if let Some(id)=self.jump_strip(ui,state,&ids){selected=Some(id)}
+            self.deck_home(ui,state);
+        }
+		let folders = dm_list && crate::nova::enabled(ui);
+		let filter = if folders {
+			let (selected_filter, compose) = self.inbox_filters(ui);
+			if compose {
+				self.new_message.open(state);
+			}
+			selected_filter
+		} else {
+			0
+		};
+		// The folder bar now contains the new-message button. Skip the redundant
+		// first heading without changing indices used by the virtual list or pin DnD.
+		let skip_heading = usize::from(
+			folders && filter == 0
+				&& matches!(self.channel_cache.rows.first(),
+					Some(CachedRow::Heading(Heading::DirectMessages))),
+		);
+        let filtered=(filter!=0).then(||{
+            let mut shown=BTreeSet::new();
+            self.channel_cache.rows.iter().enumerate().filter_map(|(i,row)| {
+                let CachedRow::Channel(idx,_,_)=row else{return None;};
+                let id=state.channels[*idx].id;
+                let show=match filter {
+                    1=>state.unread(id)==Some(true)||state.unread_count(id)>0,
+                    2=>self.channel_preferences.pinned.contains(&id),
+                    3=>state.drafts.get(&id).is_some_and(|s|!s.trim().is_empty()),
+                    _=>false,
+                };
+                (show&&shown.insert(id)).then_some(i)
+            }).collect::<Vec<_>>()
+        });
+        if filtered.as_ref().is_some_and(Vec::is_empty){
+            ui.add_space(12.);
+            ui.vertical_centered(|ui|{
+                ui.label(egui::RichText::new(match filter{
+                    1=>"Всё прочитано",2=>"Нет закреплённых чатов",_=>"Нет черновиков",
+                }).color(colors.muted));
+                if ui.button("Все диалоги").clicked(){self.dm_filter=0;ui.ctx().request_repaint();}
+            });
+            return selected;
+        }
+		let glass_dm = dm_list && (design::matte() || design::glass_on(design::GLASS_ROWS));
+		let avatar_size = if glass_dm { f32::from(crate::workspace::style()[1]).min(64.)*0.62 } else { 32.0 };
+		let row_height = if glass_dm { f32::from(crate::workspace::style()[1]) } else if dm_list { 44.0 } else { CHANNEL_ROW };
 		let text_scale = f32::from(self.text_sizes.channels) / 100.0;
 		let name_size = 15.0 * text_scale;
 		// An empty DM remainder still gets its "no conversations" line under the heading.
-		let empty_dms = dm_list
+		let empty_dms = dm_list && filter == 0
 			&& matches!(
 				self.channel_cache.rows.last(),
 				None | Some(CachedRow::Heading(Heading::DirectMessages))
@@ -784,13 +841,13 @@ impl MessagingUi {
 		let lead = self
 			.guild
 			.map_or_else(Vec::new, |guild| crate::community::lead_rows(state, guild));
-		let home = if dm_list {
+		let home = if dm_list && filter == 0 && !modern {
 			self.home_rows(state)
 		} else {
 			Vec::new()
 		};
 		let mut opened_page = None;
-		let row_count = self.channel_cache.rows.len()
+		let row_count = filtered.as_ref().map_or(self.channel_cache.rows.len() - skip_heading, Vec::len)
 			+ usize::from(empty_dms)
 			+ banner_rows
 			+ lead.len()
@@ -805,7 +862,7 @@ impl MessagingUi {
 			.scroll
 			.attach(
 				ui,
-				("channel-list", self.guild),
+				("channel-list", self.guild, filter),
 				egui::ScrollArea::vertical().auto_shrink([false, false]),
 			)
 			.show_rows(ui, row_height, row_count, |ui, range| {
@@ -871,6 +928,7 @@ impl MessagingUi {
 						continue;
 					}
 					let index = index - home.len();
+					let index = filtered.as_ref().map_or(index + skip_heading, |v| v[index]);
 					let Some(row) = self.channel_cache.rows.get(index).copied() else {
 						ui.label(
 							RichText::new(language.text("no-conversations")).color(colors.muted),
@@ -909,7 +967,7 @@ impl MessagingUi {
 								&crate::i18n::translate_if_key(heading.key()),
 								row_height,
 								dm_list,
-								dm_list && heading == Heading::DirectMessages,
+								dm_list && !folders && heading == Heading::DirectMessages,
 							);
 							paint_shelf_rule(ui, rect, &self.channel_cache.rows, index);
 							if new_message {
@@ -1107,7 +1165,11 @@ impl MessagingUi {
 							} else {
 								row
 							};
-							if design::glass_on(design::GLASS_ROWS) {
+							if glass_dm && crate::scene::active() && crate::scene::state()[9]!=0 {
+                                crate::scene::conversation(ui,highlight.shrink2(egui::vec2(1.,3.)),&response,active,hovered);
+                            }else if glass_dm {
+                                design::glass_card(ui, highlight.shrink2(egui::vec2(1.0, 3.5)), hovered, active, false);
+							} else if design::glass_on(design::GLASS_ROWS) {
 								design::lens(ui, highlight.shrink2(egui::vec2(0.5, 1.5)), hovered, active, false);
 							} else if active {
 								ui.painter().rect_filled(highlight, 8, colors.selected);
@@ -1136,7 +1198,10 @@ impl MessagingUi {
 							if unread && !active && !access.muted() {
 								ui.painter().rect_filled(
 									egui::Rect::from_center_size(
-										egui::pos2(row.left() - 6.0, row.center().y),
+										egui::pos2(
+											row.left() + if folders { 5. } else { -6. },
+											row.center().y,
+										),
 										egui::vec2(4.0, 8.0),
 									),
 									2,
@@ -1180,7 +1245,7 @@ impl MessagingUi {
 								+ if external.is_some() { 30.0 } else { 0.0 }
 								+ channel_marks::trailing(access);
 							let content = egui::Rect::from_min_max(
-								egui::pos2(highlight.left() + 8.0, row.top()),
+								egui::pos2(highlight.left() + if folders { 12. } else { 8. }, row.top()),
 								egui::pos2(row.right() - 8.0 - trailing, row.bottom()),
 							);
 							let mut inner = ui.new_child(
@@ -1190,12 +1255,15 @@ impl MessagingUi {
 							);
 							inner.spacing_mut().item_spacing.x = if dm_list { 12.0 } else { 6.0 };
 							let mut glyph = None;
+							let typing = channel.guild.is_none()
+								&& matches!(channel.kind, 1 | 3)
+								&& state.direct_typing(channel.id, std::time::Instant::now());
 							if channel.guild.is_none() {
 								if channel.kind == 3 {
 									let avatar = self
 										.avatars
-										.show_group(&mut inner, channel, 32.0, state.demo);
-									if state.direct_typing(channel.id, std::time::Instant::now()) {
+										.show_group(&mut inner, channel, avatar_size, state.demo);
+									if typing {
 										crate::profiles::typing_badge(
 											&mut inner,
 											avatar.rect,
@@ -1220,15 +1288,12 @@ impl MessagingUi {
 									}
 								} else if let Some(user) = channel.recipients.first() {
 									let avatar =
-										self.avatars.show(&mut inner, user, 32.0, state.demo);
+										self.avatars.show(&mut inner, user, avatar_size, state.demo);
 									let (status, _, _, clients) =
 										crate::profiles::presence(state, user.id, None);
 									let status =
 										crate::profiles::shown_status(state, user.id, status);
-									if channel.kind == 1
-										&& state
-											.direct_typing(channel.id, std::time::Instant::now())
-									{
+									if typing {
 										crate::profiles::typing_badge(
 											&mut inner,
 											avatar.rect,
@@ -1269,7 +1334,7 @@ impl MessagingUi {
 										selected = Some(channel.id);
 									}
 								} else {
-									design::avatar(&mut inner, &channel.name, 32.0);
+									design::avatar(&mut inner, &channel.name, avatar_size);
 								}
 							} else if !nested {
 								let icon = match channel.kind {
@@ -1304,7 +1369,7 @@ impl MessagingUi {
 							if !enabled && visible {
 								label.push_str(" · unavailable");
 							}
-							let subtitle = if dm_list && channel.kind == 1 {
+							let mut subtitle = if dm_list && channel.kind == 1 {
 								channel.recipients.first().and_then(|user| {
 									let (_, custom, activities, _) =
 										crate::profiles::presence(state, user.id, None);
@@ -1324,6 +1389,31 @@ impl MessagingUi {
 								.flatten();
 							let in_voice =
 								direct_user.is_some_and(|user| voice_users.contains(&user.id));
+							// Do not expose message bodies or unsent text in the sidebar.
+							// Typing, voice and draft indicators take priority over idle status.
+							let mut hint_color = colors.muted;
+							if folders && enabled && matches!(channel.kind, 1 | 3) {
+								let draft = state.drafts.get(&channel.id).is_some_and(|s| !s.trim().is_empty());
+								if typing && !in_voice {
+									subtitle = Some(language.text("typing-badge-typing"));
+									hint_color = design::mix(colors.text_strong, colors.accent, 0.42);
+								} else if draft && (!active || filter == 3) {
+									subtitle = Some("Черновик".to_owned());
+									hint_color = design::mix(colors.text_strong, colors.accent, 0.38);
+								} else if unread && !active && !in_voice && !access.muted() && subtitle.is_none() {
+									subtitle = Some(language.text("timeline-new-messages-divider"));
+									hint_color = colors.text;
+								} else if !in_voice && subtitle.is_none() && !access.muted()
+									&& let Some(user) = direct_user
+									&& state.user_blocked(user.id) != Some(true)
+									&& state.user_ignored(user.id) != Some(true)
+								{
+									let (status, _, _, _) = crate::profiles::presence(state, user.id, None);
+									subtitle = crate::profiles::shown_status(state, user.id, status)
+										.filter(|status| matches!(*status, "online" | "idle" | "dnd"))
+										.map(crate::profiles::presence_label);
+								}
+							}
 							let mut tag_clicked = false;
 							let mut show_name = |ui: &mut egui::Ui| {
 								ui.allocate_ui_with_layout(
@@ -1391,7 +1481,7 @@ impl MessagingUi {
 							};
 							if subtitle.is_some() || in_voice {
 								inner.allocate_ui_with_layout(
-									egui::vec2(inner.available_width(), 32.0),
+									egui::vec2(inner.available_width(), if folders { (name_size + 20.).max(34.) } else { 32. }),
 									egui::Layout::top_down(egui::Align::Min),
 									|ui| {
 										ui.spacing_mut().item_spacing.y = 0.0;
@@ -1408,8 +1498,8 @@ impl MessagingUi {
 												ui.add(
 													egui::Label::new(
 														RichText::new(subtitle)
-															.size(12.0)
-															.color(colors.muted),
+															.size(if folders { (12.5 * text_scale).clamp(12., 15.) } else { 12. })
+															.color(hint_color),
 													)
 													.truncate()
 													.selectable(false),
@@ -2245,7 +2335,8 @@ mod tests {
 				matches!(row, CachedRow::Channel(index, Slot::Roster(Shortcut::Pinned), _) if state.channels[*index].id == id)
 			}).unwrap();
 			let row = row + view.home_rows(&state).len();
-			egui::pos2(scroll.center().x, scroll.top() + row as f32 * 44.0 + offset)
+			let height = if crate::design::matte() || crate::design::glass_on(crate::design::GLASS_ROWS) { 68.0 } else { 44.0 };
+			egui::pos2(scroll.center().x, scroll.top() + row as f32 * height + offset)
 		};
 		let source = position(Id(22), 24.0);
 		let target = position(Id(29), 10.0);
@@ -2992,7 +3083,6 @@ mod tests {
 		};
 		let ctx = egui::Context::default();
 		design::apply(&ctx);
-		let colors = design::palette_for(&ctx);
 
 		fn walk(shape: &egui::Shape, rects: &mut Vec<(egui::Rect, egui::Color32)>) {
 			match shape {
@@ -3026,18 +3116,12 @@ mod tests {
 		}
 		output_idle.drop_without_applying_deltas();
 
-		let hover_color = crate::design::row_highlight(
-			&egui::Ui::new(ctx.clone(), egui::Id::NULL, egui::UiBuilder::new()),
-			colors.hover,
-			1.0,
-		);
-
-		assert!(
-			!rects_idle.iter().any(|(_, fill)| *fill == hover_color),
-			"no row highlight when pointer is outside"
-		);
-
-		// Second frame with pointer placed over the avatar area of the first row (e.g. x = 20, y = 20).
+		// The navigation rows above DMs depend on the account. Hit the first glass
+		// card's avatar rather than a fixed point in the requests button.
+		let (card, idle) = rects_idle.iter().copied().find(|(rect,fill)|
+			rect.width()>180.0 && (59.0..=62.0).contains(&rect.height()) && fill.a()>0
+		).expect("visible DM card");
+		let pointer = card.left_center()+egui::vec2(27.0,0.0);
 		let mut rects_hover = Vec::new();
 		let output_hover = ctx.run_ui(
 			egui::RawInput {
@@ -3045,7 +3129,7 @@ mod tests {
 					egui::Pos2::ZERO,
 					egui::vec2(280.0, 1600.0),
 				)),
-				events: vec![egui::Event::PointerMoved(egui::pos2(20.0, 66.0))],
+				events: vec![egui::Event::PointerMoved(pointer)],
 				..Default::default()
 			},
 			|ui| {
@@ -3060,7 +3144,7 @@ mod tests {
 		assert!(
 			rects_hover
 				.iter()
-				.any(|(rect, fill)| *fill == hover_color && rect.contains(egui::pos2(20.0, 66.0))),
+				.any(|(rect, fill)| *rect == card && fill.a()>0 && *fill != idle && !rects_idle.contains(&(*rect,*fill))),
 			"row highlight must be painted when pointer hovers over the avatar widget"
 		);
 	}

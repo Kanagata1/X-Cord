@@ -342,7 +342,7 @@ mod native {
 	const RESTART: usize = 6;
 	const NIN_KEYSELECT: u32 = NIN_SELECT | NINF_KEY;
 	const UNAVAILABLE: &str = "The Windows tray is unavailable. The window will remain accessible.";
-	const PRODUCT_ICON: &[u8] = include_bytes!("../../../assets/xcord/icon.png");
+	const PRODUCT_ICON: &[u8] = include_bytes!("../../../assets/xcord/tray.png");
 	const ICON_SIZE: usize = 32;
 	const PERSONALIZE: PCWSTR =
 		w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");

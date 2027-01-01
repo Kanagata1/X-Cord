@@ -79,7 +79,7 @@ pub(super) fn source(
 			},
 			position: 0,
 			len: request.expected.unwrap_or(0),
-			#[cfg(debug_assertions)]
+			#[cfg(any(test,debug_assertions))]
 			bytes_read: 0,
 		}
 	} else {
@@ -287,7 +287,7 @@ struct Raw {
 	input: Input,
 	position: usize,
 	len: usize,
-	#[cfg(debug_assertions)]
+	#[cfg(any(test,debug_assertions))]
 	bytes_read: usize,
 }
 fn invalid() -> io::Error {
@@ -300,7 +300,7 @@ impl Raw {
 			len: bytes.len(),
 			input: Input::Memory(bytes),
 			position: 0,
-			#[cfg(debug_assertions)]
+			#[cfg(any(test,debug_assertions))]
 			bytes_read: 0,
 		}
 	}
@@ -453,7 +453,7 @@ impl Read for Raw {
 			}
 		}
 		self.position += count;
-		#[cfg(debug_assertions)]
+		#[cfg(any(test,debug_assertions))]
 		{
 			self.bytes_read += count;
 		}

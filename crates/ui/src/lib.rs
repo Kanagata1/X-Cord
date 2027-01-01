@@ -355,14 +355,59 @@ struct ProfileImage {
 	floor: attachments::Floor,
 }
 
+pub mod soundpad;
+mod nova;
+mod studio;
+mod workspace;
+mod kinetic;
+mod scene;
+mod spectrum;
+mod horizons;
+mod ambience;
+#[cfg(test)]
+mod live_motion_tests;
+mod graphic;
+mod stage_art;
+pub mod intro_fx;
+mod fluid;
+mod deck;
+mod reader;
+mod mio_model;
+mod companion_voice;
+mod companion;
+mod collection;
 pub const DEFAULT_IDLE_TIMEOUT_SECS: u32 = 10 * 60;
 
 #[derive(Default)]
 pub struct MessagingUi {
+ pub pad:soundpad::Pad,
+    nova_servers: bool,
+    pub nova_chat: Option<[u8;10]>,
+    pub studio_open:bool,
+    pub mio_open:bool,
+    pub mio_settings:Option<[u8;5]>,
+    mio:companion::Assistant,
+    reader:reader::Reader,
+    pub deck: Option<[u8;8]>,
+    intro_replay:Option<f64>,
+    pub workspace_style: Option<[u8;8]>,
+    pub kinetic: Option<[u8;7]>,
+    pub scene: Option<[u8;11]>,
+    pub custom_weather: Option<bool>,
+    pub looks:[Option<model::SavedAppearance>;3],
+    pub spectrum:Option<model::Spectrum>,
+    pub chat_looks:Vec<model::ChannelLook>,
+    scene_target:Option<(Id,Id)>,
+    dm_filter:usize,
+    opened_dms:deck::OpenTabs,
+    pub focus_chat: bool,
+    pub studio_tab: usize,
+    nova_profile: bool,
 	interface_tweaks: std::sync::Arc<std::collections::BTreeSet<extensions::InterfaceTweak>>,
 	poll_creator: polls::Creator,
 	pub speech_available: bool,
-	pub speech_requested: Option<String>,
+	speech_requested: Option<Id>,
+    pub mio_neutral:bool,
 	pub language: i18n::Language,
 	forwarding: forwarding::ForwardDialog,
 	pub convert_emoticons: bool,
@@ -692,7 +737,9 @@ pub struct MessagingUi {
 	pub theme_variant_changed: Option<design::Variant>,
 	pub primary_color: Option<[u8; 3]>,
 	pub glass_disabled: u8,
+	pub appearance_ready: bool,
 	pub glass_style: Option<[u8; 11]>,
+	pub optics: Option<[u8; 14]>,
 	pub transparency_blur: bool,
 	pub transparency: u8,
 	pub blur: u8,
@@ -2876,10 +2923,14 @@ impl MessagingUi {
 		ui.spacing_mut().button_padding.y = 0.0;
 		let find = ui
 			.add_enabled_ui(ready, |ui| {
+				let mut button = egui::Button::new(design::medium(ui, language.text("find-conversation"), 14.0)).truncate();
+				if design::liquid(ui) {
+					let (fill, edge) = design::glass(ui,design::palette(ui).raised);
+					button = button.fill(fill).stroke(edge).corner_radius(15);
+				}
 				ui.add_sized(
-					[ui.available_width(), 32.0],
-					egui::Button::new(design::medium(ui, language.text("find-conversation"), 14.0))
-						.truncate(),
+					[ui.available_width(), if design::liquid(ui) { 36.0 } else { 32.0 }],
+					button,
 				)
 			})
 			.inner
@@ -3234,7 +3285,17 @@ impl MessagingUi {
 		let shortcuts_available = self.shortcuts_available(state);
 		ui.horizontal_centered(|ui| {
 			ui.spacing_mut().item_spacing.x = 8.0;
-			let voice_chat_label = language.text(if self.voice_chat_open {
+			if !nova::enabled(ui) {
+            let pad_button = if ui.available_width() > 730.0 {
+                design::secondary_icon_button(ui, icons::Icon::Soundboard, "Саундпад")
+            } else {
+                icons::button(ui, icons::Icon::Soundboard, 32., "Саундпад")
+            };
+            if pad_button.on_hover_text("Звуки и совместное рисование").clicked() {
+                self.pad.open=true;
+            }
+            }
+            let voice_chat_label = language.text(if self.voice_chat_open {
 				"hide-chat"
 			} else {
 				"show-chat"
@@ -3365,6 +3426,7 @@ impl MessagingUi {
 				}
 				// Beside an open post the forum's header keeps only the forum's own tools.
 				let listing = self.split.pair().is_some_and(|pair| pair.forum);
+				let tool_size = if ui.available_width() >= 560.0 { 38.0 } else { 32.0 };
 				if state.selected.is_some() && !selected_voice {
 					if self.search.open && !self.search.pins() {
 						ui.allocate_ui_with_layout(
@@ -3399,8 +3461,9 @@ impl MessagingUi {
 						}
 					} else {
 						// Search pill.
+						let search_width = (ui.available_width() - 460.0).clamp(104.0, search::SEARCH_WIDTH);
 						let (pill, response) = ui.allocate_exact_size(
-							egui::vec2(search::SEARCH_WIDTH, 28.0),
+							egui::vec2(search_width, if design::liquid(ui) { 36.0 } else { 28.0 }),
 							egui::Sense::click(),
 						);
 						let enabled = state.can_search();
@@ -3411,8 +3474,11 @@ impl MessagingUi {
 								search::scope_hint(state),
 							)
 						});
-						ui.painter()
-							.rect_filled(pill, 6, design::glass(ui, colors.raised).0);
+						if design::liquid(ui) {
+							design::lens(ui,pill,response.hovered() || response.has_focus(),false,false);
+						} else {
+							ui.painter().rect_filled(pill,6,design::glass(ui, colors.raised).0);
+						}
 						let pill_text = if enabled {
 							colors.muted
 						} else {
@@ -3472,26 +3538,31 @@ impl MessagingUi {
 					} else {
 						(icons::Icon::Profile, language.text("show-user-profile"))
 					};
-					if !listing && icons::toggle(ui, icon, 32.0, show_members, &label).clicked() {
+					if !listing && icons::toggle(ui, icon, tool_size, show_members, &label).clicked() {
 						if self.split.pair().is_some() {
 							// The thread's column makes room for the parent's member list.
 							*self.members_preference(state) = true;
 							self.split.close();
-						} else if wide_members {
-							let shown = self.members_preference(state);
+						} else if dm && wide_members && nova::enabled(ui) {
+                            self.nova_profile = !self.nova_profile;
+                        } else if wide_members {
+                            let shown = self.members_preference(state);
 							*shown = !*shown;
 						} else {
 							self.members_narrow_open = !self.members_narrow_open;
 						}
 					}
-					let pins_open = self.search.open && self.search.pins();
+					if dm && !listing && ui.available_width()>=265. {
+                        self.read_button(ui,state,tool_size);
+                    }
+                    let pins_open = self.search.open && self.search.pins();
 					if !listing {
 						let pins = ui
 							.add_enabled_ui(state.can_search() || pins_open, |ui| {
 								icons::toggle(
 									ui,
 									icons::Icon::Pin,
-									32.0,
+									tool_size,
 									pins_open,
 									&language.text("pinned-messages"),
 								)
@@ -3559,7 +3630,7 @@ impl MessagingUi {
 							icons::button(
 								ui,
 								icons::Icon::Reload,
-								32.0,
+								tool_size,
 								&language.text("reload-history"),
 							)
 						})
@@ -3582,6 +3653,7 @@ impl MessagingUi {
 					self.voice_settings(ui, state.demo, state.voice.active.is_some());
 					self.call_button(ui, state, channel, commands);
 				}
+				ui.add_space(10.0);
 				ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
 					// Centre the name block in the fixed-height header even without a subtitle.
 					let name = channel.as_ref().map_or_else(
@@ -3692,7 +3764,7 @@ impl MessagingUi {
 						)
 						.on_hover_text(topic);
 					}
-					if in_call {
+					if in_call && ui.available_width() >= 40.0 {
 						ui.add_space(4.0);
 						icons::inline(ui, icons::Icon::InCall, 16.0, colors.positive);
 						ui.add(
@@ -3700,6 +3772,7 @@ impl MessagingUi {
 								design::medium(ui, language.text("in-a-call"), 14.0)
 									.color(colors.positive),
 							)
+							.truncate()
 							.selectable(false),
 						);
 					}
@@ -4681,11 +4754,20 @@ impl MessagingUi {
 			// The cap and the input form one block: undo the automatic vertical item gap.
 			ui.add_space(-ui.spacing().item_spacing.y);
 		}
-		design::glass_frame(ui, colors.raised, egui::Margin::symmetric(10, 6))
+		let mut input_frame = design::glass_frame(ui, colors.raised, egui::Margin::symmetric(10, 6));
+		if design::matte() {input_frame=input_frame.fill(colors.surface).stroke((1.,colors.border));}
+        if scene::active() {
+			let surface = design::mix(colors.surface,scene::tone(),0.035);
+			input_frame = input_frame.fill(surface).stroke((1., colors.border));
+		}
+        if ctx.memory(|m| m.has_focus(composer_id)) {
+			input_frame = input_frame.stroke(egui::Stroke::new(1.0,design::mix(colors.accent,colors.text_strong,0.4)));
+		}
+		input_frame
             .corner_radius(if cap_top.is_some() {
                 egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }
             } else {
-                egui::CornerRadius::same(if design::liquid(ui) { 19 } else { 8 })
+                egui::CornerRadius::same(if scene::active(){scene::state()[7].min(17)} else if design::liquid(ui) { 19 }else { crate::workspace::style()[2] })
             })
             .show(ui, |ui| {
                 // Outer frame bounds for the autocomplete popout: undo the inner margin and
@@ -4700,6 +4782,7 @@ impl MessagingUi {
                 // Tall drafts stack the actions in bottom-aligned columns so the text keeps the
                 // width. Last pass's visible draft height decides.
                 let stack_id = composer_id.with("stacked-actions");
+                let action_size = if ui.available_width() >= 410.0 { 36.0 } else { 28.0 };
                 let (stacked, draft_height) = ctx.data(|d| d.get_temp::<(bool, f32)>(stack_id)).unwrap_or_default();
                 // A column shorter than its buttons would grow upward past the panel's clip, so
                 // each keeps at least the height its buttons took last pass.
@@ -4708,7 +4791,7 @@ impl MessagingUi {
                         let id = stack_id.with(side);
                         let buttons = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or_default();
                         let height = ui.allocate_ui_with_layout(
-                            egui::vec2(28.0, draft_height.max(buttons)),
+                            egui::vec2(action_size, draft_height.max(buttons)),
                             egui::Layout::bottom_up(egui::Align::Center),
                             |ui| {
                                 ui.spacing_mut().item_spacing.y = 4.0;
@@ -4731,7 +4814,7 @@ impl MessagingUi {
                     } else {
                         Some(ui
                             .add_enabled_ui(can_attach || can_create_poll, |ui| {
-                                icons::button(ui, icons::Icon::Attach, 28.0, &crate::i18n::translate("lib-ime-updates-text-attach-files"))
+                                icons::button(ui, icons::Icon::Attach, action_size, &crate::i18n::translate("lib-ime-updates-text-attach-files"))
                             })
                             .inner
                             .on_hover_text(crate::i18n::translate("lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up")))
@@ -4795,7 +4878,7 @@ impl MessagingUi {
                                 icons::button(
                                     ui,
                                     icons::Icon::Send,
-                                    28.0,
+                                    action_size,
                                     &crate::i18n::translate_if_key(if editing_here { "lib-ime-updates-text-save-edit" } else if application_command { "lib-ime-updates-text-send-command" } else { "lib-ime-updates-text-send-message" }),
                                 )
                             })
@@ -5134,6 +5217,9 @@ impl MessagingUi {
                             }).inner;
                         if !self.ime_active && !ime_this_frame {
                             rich_layout.snap_cursor(&mut output, ctx);
+                        }
+                        if !bidi_draft {
+                            kinetic::typing(ui, &output, channel);
                         }
                         if mention_changed || (mention_enabled && suggestion_pointer) {
                             output.response.request_focus();
@@ -5879,9 +5965,22 @@ impl MessagingUi {
 			.and_then(|interface| interface.tree.size)
 	}
 	pub fn show(&mut self, ui: &mut egui::Ui, state: &mut State) -> Vec<Command> {
-		self.avatars.sync_pass(ui.ctx().cumulative_pass_nr());
+		deck::sync(self.deck);
+        self.scene_target=state.user.as_ref().map(|u|u.id).zip(state.selected);
+        if self.scene.is_some() || !self.chat_looks.is_empty() || self.spectrum.is_some() {
+            self.sync_backdrop();
+        }
+        self.avatars.sync_pass(ui.ctx().cumulative_pass_nr());
 		design::frost_controls(ui);
 		let commands = self.show_frame(ui, state);
+        self.update_readout(ui.ctx(),state);
+        if let Some(start)=self.intro_replay {
+            let t=ui.input(|i|(i.time-start)as f32/1.5);
+            if t<1. && !motion::reduced(ui.ctx()) {
+                intro_fx::preview(ui.ctx(),t);
+                ui.ctx().request_repaint();
+            }else{self.intro_replay=None;}
+        }
 		self.end_unseen_keybind_capture();
 		crate::text_menu::restore_opener(ui.ctx());
 		self.end_frame_snapshot(ui.ctx());
@@ -6311,13 +6410,26 @@ impl MessagingUi {
 		// span both, like Discord's bottom-left user pill.
 		// A hidden rail gives its width to the list: the column, and the account card that spans
 		// it, keep their width, and the saved list width means the same in both states.
-		let hidden = self.server_list_hidden();
+		scene::begin();
+        let nova = nova::enabled(ui);
+        if nova { self.nova_bar(ui,state,&mut commands); }
+        self.mio_panel(ui,state);
+        if self.studio_open {
+            if ui.available_width()>=1100. && self.guild.is_none() && !self.nova_servers {
+                self.studio_panel(ui);
+            } else {self.studio_dialog(&ctx);}
+        }
+        let tabs = nova && deck::mode()==3 && self.guild.is_none() && !self.nova_servers && reader::is_dm(state);
+        if tabs { self.dm_tabs(ui,state,&mut commands); }
+        let hidden = if nova { !self.nova_servers } else {self.server_list_hidden()};
 		let rail = notifications::RAIL_WIDTH;
 		let sidebar_max = self.prepare_reading_sidebar(ui, "navigation", rail);
 		// See-through chrome paints each section once; a shared column coat would stack under
 		// the rail and account strip and make them denser than the title bar.
 		let layered = design::layered_sections(ui);
-		let navigation = egui::Panel::left("navigation")
+		let focus = nova && (self.focus_chat != tabs) && !self.nova_servers && state.selected.is_some();
+        if !focus {
+        let navigation = (if nova && ((deck::mode()==0 && workspace::style()[6]==2) || deck::mode()==4) {egui::Panel::right("navigation")} else {egui::Panel::left("navigation")})
 			.resizable(true)
 			.resize_line_stroke(
 				design::resize_line_edge(ui).0,
@@ -6381,7 +6493,15 @@ impl MessagingUi {
 					background.sidebar,
 					design::ImageSection::ChannelList,
 				);
-				if rounded && layered {
+				if nova {
+					let surface = if design::matte() {background.sidebar} else {
+						design::glass(ui, background.sidebar).0
+					};
+					ui.painter().rect_filled(lists, 0, surface);
+					let right = deck::mode()==4 || (deck::mode()==0 && workspace::style()[6]==2);
+					let x = if right {lists.left()+0.5} else {lists.right()-0.5};
+					ui.painter().vline(x,lists.y_range(),(1.,background.border));
+				} else if rounded && layered {
 					// No column coat sits under the corners, so the rail's material fills the
 					// notches and the curve still reads from the title bar into the account strip.
 					let notch = design::section_surface(
@@ -6402,9 +6522,12 @@ impl MessagingUi {
 					};
 					ui.painter().rect_filled(lists, radius, fill);
 				}
-				self.sidebar(ui, state, &title, &mut commands);
+				if nova {
+                    egui::Frame::NONE.inner_margin(10).show(ui,|ui|self.sidebar(ui,state,&title,&mut commands));
+                }else{ self.sidebar(ui, state, &title, &mut commands); }
 			});
 		self.record_reading_sidebar(navigation.response.rect.width() - rail);
+        }
 		if self.channel_preferences_changed {
 			self.channel_cache.invalidate();
 		}
@@ -6524,8 +6647,10 @@ impl MessagingUi {
 				&& self.split.pair().is_some()
 				&& ui.available_width() >= split::MIN_BODY)
 			&& state.selected.is_some()
-			&& if wide_members {
-				*self.members_preference(state)
+			&& if nova && wide_members && state.selected.and_then(|id|state.channel(id)).is_some_and(|c|c.kind==1 && c.guild.is_none()){
+                self.nova_profile
+            } else if wide_members {
+                *self.members_preference(state)
 			} else {
 				self.members_narrow_open
 			};
@@ -6976,14 +7101,15 @@ impl MessagingUi {
 		let id = egui::Id::unique(("conversation-timeline", state.generation, channel));
 		ui.scope_builder(egui::UiBuilder::new().scope_id(id), |ui| {
 			design::paint_chat_background(ui, ui.available_rect_before_wrap());
-			self.timeline.can_speak = self.speech_available;
+			self.timeline.can_speak = (cfg!(windows) || self.speech_available) && reader::is_dm(state);
 			self.timeline.hide_media_links = self.reading_preferences.hide_media_links;
 			self.timeline.hide_blocked_messages = self.hide_blocked_messages;
 			self.timeline.hide_ignored_messages = self.hide_ignored_messages;
 			self.timeline.hide_server_tags =
 				self.hide_chat_server_tags || self.cosmetics.hide_clan_tags;
 			self.timeline.spoiler_media_style = self.spoiler_media_style;
-			self.timeline.compact_messages = self.reading_preferences.compact_messages;
+			self.timeline.nova_style = self.nova_chat;
+            self.timeline.compact_messages = self.reading_preferences.compact_messages;
 			self.timeline.show_avatars_in_compact =
 				self.reading_preferences.show_avatars_in_compact;
 			self.timeline.username_display = self.username_display;
@@ -7569,8 +7695,13 @@ impl MessagingUi {
 		if let Some(post) = self.timeline.post_details_request.take() {
 			self.channel_menu.load_post(post);
 		}
-		if let Some(text) = self.timeline.speak.take() {
-			self.speech_requested = Some(text);
+		if let Some(spoken_id) = self.timeline.speak.take() {
+			if reader::is_dm(state) {
+                #[cfg(windows)]
+                self.read_id(&ctx, state, spoken_id, true);
+                #[cfg(not(windows))]
+                { self.speech_requested = Some(spoken_id); }
+            }
 		}
 		if let Some((post, follow)) = self.timeline.follow_request.take() {
 			self.channel_menu.follow_post(post, follow);
@@ -7943,10 +8074,12 @@ impl MessagingUi {
 				state.dismiss_send_throttle();
 			}
 		}
-		if self.setup_pending {
-			self.show_setup(&ctx);
-		} else {
-			self.show_steady_refresh_prompt(&ctx);
+		if self.appearance_ready {
+            if self.setup_pending {
+                self.show_setup(&ctx);
+            } else {
+                self.show_steady_refresh_prompt(&ctx);
+            }
 		}
 		self.scroll.clear_if_unbound(&ctx);
 		self.scroll.paint(&ctx);

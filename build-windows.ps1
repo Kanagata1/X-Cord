@@ -1,4 +1,4 @@
-param([switch]$Release)
+param([switch]$Release, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 # Some hosts inject Git config with empty values. Native build scripts invoke Git
@@ -28,5 +28,6 @@ if (Test-Path -LiteralPath $nasm) { $env:PATH = "$nasm;$env:PATH" }
 $env:CARGO_TARGET_DIR = Join-Path ([IO.Path]::GetPathRoot($root)) 'xcord-build'
 $env:CMAKE_GENERATOR = 'Ninja'
 $env:CARGO_BUILD_JOBS = '6'
-if ($Release) { & cargo build --locked --release --no-default-features -p x-cord } else { & cargo check -p x-cord }
+if ($Preview) { & cargo build --locked --release --no-default-features -p x-cord --features demo --example profile_preview }
+elseif ($Release) { & cargo build --locked --release --no-default-features -p x-cord } else { & cargo check -p x-cord }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

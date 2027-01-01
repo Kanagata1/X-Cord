@@ -31,6 +31,23 @@ pub fn icon_source(
 	}
 }
 
+pub fn clip_source(
+	parent: Arc<winit::window::Window>,
+	title: String,
+	filter: String,
+) -> impl std::future::Future<Output = Option<PathBuf>> + Send + 'static {
+	let dialog = rfd::AsyncFileDialog::new()
+		.set_parent(parent.as_ref())
+		.set_title(title.as_str())
+		.add_filter(filter.as_str(), &["mp3", "ogg", "wav", "flac"])
+		.pick_file();
+	async move {
+		let file = dialog.await?;
+		drop(parent);
+		Some(file.path().to_owned())
+	}
+}
+
 pub fn sound_source(
 	parent: Arc<winit::window::Window>,
 	title: String,

@@ -9122,8 +9122,9 @@ dependencies = [
 
 [[package]]
 name = "x-cord"
-version = "0.2.4"
+version = "0.7.2"
 dependencies = [
+ "chacha20poly1305",
  "arboard",
  "client-core",
  "cpal",

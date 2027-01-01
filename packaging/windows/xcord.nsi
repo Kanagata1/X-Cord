@@ -120,6 +120,8 @@ Section "Uninstall"
   ${EndIf}
   Delete "$SMPROGRAMS\${SHORTCUT_NAME}.lnk"
   Delete "$INSTDIR\x-cord.exe"
+  Delete "$INSTDIR\Lucide-LICENSE.txt"
+  Delete "$INSTDIR\Bootstrap-Icons-LICENSE.txt"
   Delete "$INSTDIR\X-Cord-Remove.exe"
   Delete "$INSTDIR\uninstall.exe"
   DeleteRegKey HKCU "${REGKEY}"

@@ -15,6 +15,7 @@ mod stream_playout;
 mod stream_sync;
 mod teardown;
 mod timer;
+pub mod soundpad;
 mod transport;
 mod transport_feedback;
 mod video;

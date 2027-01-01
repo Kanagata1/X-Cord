@@ -16,6 +16,7 @@ pub const OUTGOING_RING_INTERVAL: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub struct Sounds {
+ pub preview:Option<Arc<Vec<f32>>>,
 	send: Option<SyncSender<(u64, Sound, u8)>>,
 	generation: Arc<AtomicU64>,
 	status: Arc<AtomicU8>,
@@ -45,6 +46,7 @@ impl Sounds {
 			let generation = self.generation.clone();
 			let status = self.status.clone();
 			let context = ctx.clone();
+ let preview=self.preview.clone();
 			if std::thread::Builder::new()
 				.name("serein-notification-audio".into())
 				.spawn(move || {
@@ -53,7 +55,7 @@ impl Sounds {
 							continue;
 						}
 						let finished = Arc::new(AtomicBool::new(false));
-						match open(
+						match open(preview.as_deref(),
 							sound,
 							volume,
 							generation.clone(),
@@ -191,6 +193,7 @@ fn samples(sound: Sound, rate: u32, current: &impl Fn() -> bool) -> Result<Vec<[
 		.collect())
 }
 fn open(
+ preview:Option<&Vec<f32>>,
 	sound: Sound,
 	volume: u8,
 	generation: Arc<AtomicU64>,
@@ -205,9 +208,12 @@ fn open(
 	)
 	.map_err(|_| ())?;
 	let config = supported.config();
-	let samples = samples(sound, config.sample_rate, &|| {
+	let custom=if preview.is_none() && matches!(sound,Sound::Message|Sound::CurrentChannel){crate::soundpad::notification()}else{None};
+ let samples = if let Some(data)=preview.or(custom.as_deref()){
+ crate::audio::resample(data,48000,config.sample_rate).map(|s|[s,s]).collect()
+ }else{samples(sound, config.sample_rate, &|| {
 		generation.load(Ordering::Acquire) == request
-	})?;
+	})?};
 	let duration = Duration::from_secs_f64(samples.len() as f64 / f64::from(config.sample_rate));
 	let stream = match supported.sample_format() {
 		cpal::SampleFormat::F32 => output::<f32>(

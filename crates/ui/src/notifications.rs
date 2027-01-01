@@ -129,7 +129,7 @@ fn direct_call(state: &State) -> Option<Id> {
 		.map(|call| call.channel)
 }
 
-fn home_request_label(friends: u32, messages: u32) -> String {
+pub(super) fn home_request_label(friends: u32, messages: u32) -> String {
 	let mut parts = vec![crate::i18n::translate("direct-messages")];
 	if friends > 0 {
 		parts.push(crate::i18n::translate_count(

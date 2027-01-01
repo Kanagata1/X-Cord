@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="66" viewBox="0 0 352 66" role="img" aria-label="Скачать для Windows">
+  <defs><linearGradient id="accent"><stop stop-color="#bfefff"/><stop offset=".55" stop-color="#cec2ff"/><stop offset="1" stop-color="#ffcfde"/></linearGradient></defs>
+  <rect x="1" y="1" width="350" height="64" rx="19" fill="url(#accent)" stroke="#ae96eb"/>
+  <g fill="#1b153c">
+    <path d="M25 21h11v11H25zM38 21h11v11H38zM25 34h11v11H25zM38 34h11v11H38z"/>
+    <text x="66" y="41" font-family="Segoe UI,Arial,sans-serif" font-size="21" font-weight="700">Скачать для Windows</text>
+  </g>
+  <path d="M312 22v18m-8-8 8 8 8-8m-17 13h18" stroke="#1b153c" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

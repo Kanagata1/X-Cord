@@ -93,10 +93,10 @@ impl Page {
 		Self::Extensions,
 	];
 	const SECTIONS: [(Option<&'static str>, &'static [Self]); 4] = [
+		(Some("X-Cord"), &[Self::Quick, Self::Appearance, Self::Themes, Self::Extensions]),
 		(
 			None,
 			&[
-				Self::Quick,
 				Self::Account,
 				Self::Profile,
 				Self::Storage,
@@ -108,7 +108,6 @@ impl Page {
 			Some("section-experience"),
 			&[
 				Self::Voice,
-				Self::Appearance,
 				Self::Accessibility,
 				Self::Chat,
 				Self::LanguageTime,
@@ -118,10 +117,6 @@ impl Page {
 		(
 			Some("section-app"),
 			&[Self::General, Self::Keybinds, Self::Network],
-		),
-		(
-			Some("section-customization"),
-			&[Self::Themes, Self::Extensions],
 		),
 	];
 	fn icon(self) -> icons::Icon {
@@ -556,12 +551,12 @@ impl MessagingUi {
 				ui.set_height(height);
 				if design::liquid(ui) {
 					let rect = ui.max_rect().shrink(2.0);
-					design::paint_xcord_glass(ui.painter(), rect, colors.raised, colors.base, true);
-					ui.painter().rect_filled(rect, 10, egui::Color32::from_rgba_unmultiplied(8,10,31,116));
+					design::paint_xcord_glass(ui.painter(), rect, colors.raised, colors.base, ui.visuals().dark_mode);
+					ui.painter().rect_filled(rect, 10, if ui.visuals().dark_mode { egui::Color32::from_rgba_unmultiplied(8,10,31,116) } else { egui::Color32::from_rgba_unmultiplied(210,222,247,70) });
 				}
 				if wide {
 					egui::Panel::left("settings-navigation")
-						.exact_size(248.0)
+						.exact_size(if design::liquid(ui) && ui.available_width() >= 960.0 { 286.0 } else { 248.0 })
 						.resizable(false)
 						.frame(
 							egui::Frame::new()
@@ -861,7 +856,16 @@ impl MessagingUi {
 	}
 
 	fn quick_settings(&mut self, ui: &mut egui::Ui, state: &State) {
-		let mut value = self.reading_preferences;
+        let mut value = self.reading_preferences;
+        if state.user.is_some() {
+            design::group(ui, "Мио", |ui| {
+                ui.label("Таймер, оформление и сводка чатов. Открыть Мио можно сочетанием Ctrl + Alt + M.");
+                if design::secondary_button(ui, "Выбрать образ и голос").clicked() {
+                    self.close_settings();
+                    self.open_mio_settings();
+                }
+            });
+        }
 		design::group(ui, Page::Appearance.label_key(), |ui| {
 			theme_preference_cards(ui);
 			ui.add_space(4.0);
@@ -975,8 +979,9 @@ impl MessagingUi {
 						ui.horizontal(|ui| {
 							ui.add_space(10.0);
 							ui.label(
-								design::medium(ui, language.text(heading), 13.0)
-									.color(colors.muted),
+								if heading == "X-Cord" {
+									design::semibold(ui,"Возможности X-Cord",15.0).color(colors.text_strong)
+								} else { design::medium(ui, language.text(heading), 13.0).color(colors.muted) },
 							);
 						});
 						ui.add_space(2.0);
@@ -1484,12 +1489,14 @@ impl MessagingUi {
 			design::card_divider(ui);
 			let label = language.text("general-steady-refresh-rate");
 			let description = language.text("general-steady-refresh-rate-description");
+			let previous = self.steady_refresh_rate;
 			design::switch(
 				ui,
 				&label,
 				Some(&description),
 				&mut self.steady_refresh_rate,
 			);
+			if previous != self.steady_refresh_rate { self.steady_refresh_prompted = true; }
 		});
 		// The setup walkthrough runs inside the signed-in app.
 		if !signed_out {
@@ -1682,6 +1689,7 @@ impl MessagingUi {
 	}
 
 	fn appearance_settings(&mut self, ui: &mut egui::Ui, demo: bool) {
+        design::group(ui,"Рабочее пространство",|ui|self.style_controls(ui));
 		design::group(ui, "settings-appearance-settings-theme", |ui| {
 			theme_preference_cards(ui);
 			ui.add_space(8.0);
@@ -1695,14 +1703,15 @@ impl MessagingUi {
 			);
 			self.colour_presets(ui);
 			design::card_divider(ui);
-			if design::variant() != design::Variant::Standard {
+			if !design::built_in_glass() {
 				self.primary_color_row(ui);
 			}
 		});
-		if design::variant() == design::Variant::Standard {
+		self.glass_toggle(ui);
+		if design::built_in_glass() {
 			self.glass_editor(ui);
 		}
-		design::group(ui, "Liquid Glass", |ui| {
+		if design::built_in_glass() {design::group(ui, "Liquid Glass", |ui| {
 			for (bit, title) in [
 				(design::GLASS_PROFILE, "Профили в цветах темы"),
 				(design::GLASS_ROWS, "Стеклянные строки чатов и каналов"),
@@ -1711,14 +1720,27 @@ impl MessagingUi {
 			] {
 				if bit != design::GLASS_PROFILE { design::card_divider(ui); }
 				let mut on = self.glass_disabled & bit == 0;
-				ui.add_enabled_ui(bit == design::GLASS_PROFILE || design::variant() == design::Variant::Standard, |ui| {
+				ui.add_enabled_ui(bit == design::GLASS_PROFILE || design::built_in_glass(), |ui| {
 					design::switch(ui, title, None, &mut on);
 				});
 				if on { self.glass_disabled &= !bit; } else { self.glass_disabled |= bit; }
 			}
 			design::set_glass_disabled(self.glass_disabled);
-		});
-		self.layout_settings(ui, demo);
+		});} else {
+            design::group(ui, "Значки и кнопки", |ui|{
+                let mut o=self.optics.unwrap_or(design::OPTICS);
+                let old=o;
+                if let Some(i)=design::segmented(ui,&["Bootstrap","Классика","Lucide"],usize::from(o[11].min(2))) {o[11]=i as u8;}
+                if o[11]==2{glass_track(ui,"Толщина линий",&mut o[12],None);}
+                if o!=old {self.optics=Some(o);design::set_optics(self.optics);}
+                design::card_divider(ui);
+                let mut on=self.glass_disabled & design::GLASS_PROFILE ==0;
+                design::switch(ui,"Профили в цветах темы",None,&mut on);
+                if on {self.glass_disabled &= !design::GLASS_PROFILE;}else{self.glass_disabled |= design::GLASS_PROFILE;}
+                design::set_glass_disabled(self.glass_disabled);
+            });
+        }
+        self.layout_settings(ui, demo);
 		design::group(ui, "settings-appearance-settings-window-effects", |ui| {
 			design::switch(
 				ui,
@@ -1750,9 +1772,133 @@ impl MessagingUi {
 		self.cosmetic_settings(ui);
 	}
 
-	fn glass_editor(&mut self, ui: &mut egui::Ui) {
+	fn glass_toggle(&mut self, ui: &mut egui::Ui) {
+		let mut enabled = self.glass_disabled & design::LEGACY_GLASS != 0;
+		let old = enabled;
+		design::switch(ui, "Liquid Glass", Some("По умолчанию используется матовая тема Nova"), &mut enabled);
+		if old != enabled {
+			self.glass_disabled ^= design::LEGACY_GLASS;
+            self.glass_disabled &= !design::GLASS_OFF;
+			design::set_glass_disabled(self.glass_disabled);
+			design::apply(ui.ctx());
+		}
+	}
+
+	pub fn appearance_welcome(&mut self, ctx: &egui::Context) {
+        let p = design::palette_for(ctx);
+        let size = ctx.content_rect().size();
+        let width=(size.x-78.).clamp(240.,626.);
+        egui::Modal::new(egui::Id::unique("xcord-first-appearance"))
+            .backdrop_color(egui::Color32::from_black_alpha(155))
+            .frame(egui::Frame::new().fill(p.chat).corner_radius(24).inner_margin(22)
+                .stroke(egui::Stroke::new(1.0,p.border)))
+            .show(ctx,|ui|{
+                ui.set_width(width);
+                ui.horizontal(|ui|{
+                    let (mark,_) = ui.allocate_exact_size(egui::Vec2::splat(46.),egui::Sense::hover());
+                    icons::paint(ui.painter(),icons::Icon::XCord,mark,p.text);
+                    ui.vertical(|ui|{
+                        ui.label(design::semibold(ui,"Выберите свой стиль",23.).color(p.text_strong));
+                        ui.label(egui::RichText::new("Поменять его позже можно в студии X-Cord.").color(p.muted));
+                    });
+                });
+                ui.add_space(13.);
+                egui::ScrollArea::vertical().id_salt("first-look-options")
+                    .max_height((size.y-230.).clamp(96.,516.)).show(ui,|ui|{
+                        ui.set_width(ui.available_width());
+                        if let Some(n)=crate::collection::tiles(ui,true) {
+                            self.apply_collection(n,ctx);
+                        }
+                        ui.add_space(12.);
+                        let modes=[egui::ThemePreference::Dark,egui::ThemePreference::Light,egui::ThemePreference::System];
+                        let selected=modes.iter().position(|v|*v==ctx.options(|o|o.theme_preference)).unwrap_or(2);
+                        if let Some(i)=design::segmented(ui,&["Тёмная","Светлая","Как в Windows"],selected){
+                            ctx.set_theme(modes[i]);design::apply(ctx);
+                        }
+                        ui.add_space(5.);
+                        self.material(ui);
+                        ui.add_space(6.);
+                        ui.collapsing("Цвета и анимация", |ui|{
+                            let mut scene=crate::scene::state();
+                            let mut colors=crate::spectrum::get();
+                            crate::collection::canvas_settings(ui,&mut scene,&mut colors);
+                            if colors!=crate::spectrum::get(){
+                                self.update_backdrop(scene,colors);
+                                ctx.request_repaint();
+                            }
+                            if design::built_in_glass() {self.glass_editor(ui);}
+                        });
+                    });
+                ui.add_space(14.);
+                ui.horizontal_wrapped(|ui|{
+                    if design::button(ui,"Готово",design::ButtonKind::Primary).clicked(){
+                        self.appearance_ready=true;
+                        self.setup_pending=false;
+                    }
+                    if design::text_action(ui,"Познакомиться с Мио").clicked(){
+                        self.appearance_ready=true;
+                        self.setup_pending=false;
+                        self.studio_open=false;
+                        self.mio_open=true;
+                    }
+                    if design::text_action(ui,"Настроить ещё").clicked(){
+                        self.preview_setup(1);
+                    }
+                });
+            });
+    }
+
+    fn glass_editor(&mut self, ui: &mut egui::Ui) {
 		let mut style = self.glass_style.unwrap_or(design::GLASS_DEFAULT);
 		let initial = style;
+		let mut optics = self.optics.unwrap_or(design::OPTICS);
+		let before = optics;
+		design::group(ui, "Стекло и кнопки", |ui| {
+			let p = design::palette(ui);
+			let (sample, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(),92.0),egui::Sense::hover());
+			if ui.is_rect_visible(sample) {
+				design::paint_xcord_glass(ui.painter(),sample,p.raised,p.base,ui.visuals().dark_mode);
+				design::glass_card(ui,sample.shrink(10.0),false,false,false);
+				for (i, icon) in [icons::Icon::Phone,icons::Icon::Microphone,icons::Icon::Video,icons::Icon::Send].into_iter().enumerate() {
+					let rect = egui::Rect::from_center_size(sample.center()+egui::vec2((i as f32-1.5)*48.0,0.0),egui::Vec2::splat(40.0));
+					design::lens(ui,rect,false,i==3,true);
+					icons::paint(ui.painter(),icon,rect.shrink(7.0),p.text_strong);
+				}
+			}
+			let presets = [(46,130,148,110),(145,96,74,40),(12,42,208,215)];
+			let chosen = presets.iter().position(|v| *v==(optics[2],style[10],optics[3],optics[7])).unwrap_or(3);
+			if let Some(i) = design::segmented(ui,&["Обычное","Мягкое","Жидкое"],chosen) {
+				(optics[2],style[10],optics[3],optics[7]) = presets[i];
+			}
+			glass_track(ui,"Плотность стекла",&mut style[10],None);
+			glass_track(ui,"Матовость",&mut optics[2],None);
+			ui.label("Для прозрачного стекла сдвиньте оба ползунка влево.");
+			crate::settings_page::more(ui,"glass-light","Свет, кромка и тень","Блики и контуры карточек чата и настроек", |ui| {
+				for (i,label) in [(7,"Изгиб отражений"),(0,"Ширина кромки"),(1,"Скругление"),(3,"Яркость бликов"),(4,"Направление света"),(5,"Радуга на краю"),(6,"Тень")] {
+					glass_track(ui,label,&mut optics[i],None);
+				}
+				glass_track(ui,"Обводка",&mut style[9],None);
+			});
+			crate::settings_page::more(ui,"glass-tint","Цвет стекла","Оттенок панелей и отражений", |ui| glass_palette(ui,"Тонировка",&mut optics[8..11]));
+			design::card_divider(ui);
+			ui.label(design::semibold(ui,"Значки и кнопки",16.0));
+			if let Some(i) = design::segmented(ui,&["Bootstrap","Классика","Lucide"],usize::from(optics[11].min(2))) {
+				optics[11]=i as u8;
+			}
+			if optics[11]==2 { glass_track(ui,"Толщина линий",&mut optics[12],None); }
+			if design::glass_on(design::GLASS_ICONS) {
+				glass_track(ui,"Скругление кнопок",&mut optics[13],None);
+			} else { ui.label("Для настройки формы включите стеклянные значки в разделе Liquid Glass."); }
+			if design::text_action(ui,"Сбросить стекло и кнопки").clicked() {
+				optics=design::OPTICS;
+				style[9..].copy_from_slice(&design::GLASS_DEFAULT[9..]);
+			}
+		});
+		if optics != before {
+			self.optics = Some(optics);
+			design::set_optics(self.optics);
+			ui.ctx().request_repaint();
+		}
 		design::group(ui, "Цвета и фон", |ui| {
 			if let Some(index) = design::segmented(ui, &["Шёлк", "Однотонный", "Градиент"], usize::from(style[0].min(2))) {
 				style[0] = index as u8;
@@ -1770,14 +1916,12 @@ impl MessagingUi {
 				glass_track(ui, "Сияние шёлка", &mut style[7], None);
 				glass_track(ui, "Скорость волн", &mut style[8], None);
 			}
-			glass_track(ui, "Обводка значков и чатов", &mut style[9], None);
-			glass_track(ui, "Плотность стекла", &mut style[10], None);
 			let accent = self.primary_color.unwrap_or(design::DEFAULT_PRIMARY_COLOR);
 			let [r,g,b] = accent.map(|v| f32::from(v)/255.0);
 			let hi = r.max(g).max(b);
 			let diff = hi-r.min(g).min(b);
 			let h = if diff == 0.0 { 0.0 } else if hi == r { (g-b)/diff } else if hi == g { 2.0+(b-r)/diff } else { 4.0+(r-g)/diff };
-			let id = ui.id().with("accent-hsv");
+			let id = ui.scope_id().with("accent-hsv");
 			let mut hsv = ui.data(|d| d.get_temp::<([u8;3],[u8;3])>(id)).filter(|v| v.0 == accent)
 				.map(|v| v.1).unwrap_or([(h.rem_euclid(6.0)*42.5).round() as u8, (diff/hi.max(0.001)*255.0).round() as u8, (hi*255.0).round() as u8]);
 			let old = hsv;
@@ -1788,8 +1932,8 @@ impl MessagingUi {
 				ui.data_mut(|d| d.insert_temp(id, ([r,g,b],hsv)));
 			}
 			if design::text_action(ui, "Вернуть цвета X-Cord").clicked() {
-				style = design::GLASS_DEFAULT;
-				self.glass_style = None;
+				style[..9].copy_from_slice(&design::GLASS_DEFAULT[..9]);
+				self.glass_style = Some(style);
 				self.primary_color = None;
 				ui.data_mut(|d| d.remove::<([u8;3],[u8;3])>(id));
 			} else if style != initial { self.glass_style = Some(style); }
@@ -1845,7 +1989,8 @@ impl MessagingUi {
 	}
 
 	fn chat_settings(&mut self, ui: &mut egui::Ui, demo: bool) {
-		self.chat_reading_settings(ui, demo);
+		design::group(ui,"Студия чата",|ui|self.studio_controls(ui));
+        self.chat_reading_settings(ui, demo);
 		design::group(ui, &crate::i18n::translate("settings-chat-box"), |ui| {
 			design::switch(
 				ui,
@@ -2372,8 +2517,9 @@ fn nav_entry(
 ) -> egui::Response {
 	let label = crate::i18n::translate_if_key(label);
 	let colors = design::palette(ui);
+	let glass = design::liquid(ui);
 	let (rect, response) =
-		ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::click());
+		ui.allocate_exact_size(egui::vec2(ui.available_width(), if glass { 54.0 } else { 34.0 }), egui::Sense::click());
 	response.widget_info(|| {
 		egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, &label)
 	});
@@ -2386,12 +2532,8 @@ fn nav_entry(
 	let chosen =
 		ui.ctx()
 			.animate_bool_with_time(response.id.with("nav-selected"), selected, time * 1.5);
-	if design::liquid(ui) && (chosen > 0.0 || lit > 0.0) {
-		let level = chosen.max(lit * 0.55);
-		ui.painter().rect(rect, 18, egui::Color32::from_white_alpha((48.0 * level) as u8),
-			egui::Stroke::new(1.0, egui::Color32::from_white_alpha((152.0 * level) as u8)), egui::StrokeKind::Inside);
-		ui.painter().with_clip_rect(rect.with_max_y(rect.top()+2.0))
-			.rect_filled(rect.shrink(1.0), 17, egui::Color32::from_white_alpha((82.0 * level) as u8));
+	if glass {
+		design::glass_card(ui,rect.shrink2(egui::vec2(1.0,2.0)),hot,selected,false);
 	} else if chosen > 0.0 || lit > 0.0 {
 		let fill = colors
 			.hover
@@ -2419,7 +2561,7 @@ fn nav_entry(
 			egui::StrokeKind::Inside,
 		);
 	}
-	let color = if selected {
+	let color = if selected || glass {
 		colors.text_strong
 	} else if hot {
 		colors.text
@@ -2428,10 +2570,13 @@ fn nav_entry(
 	};
 	let mut inset = 12.0;
 	if let Some(icon) = icon {
-		let center = egui::pos2(rect.left() + 21.0, rect.center().y);
-		let glyph = egui::Rect::from_center_size(center, egui::Vec2::splat(18.0));
+		let center = egui::pos2(rect.left() + if glass { 27.0 } else { 21.0 }, rect.center().y);
+		if glass {
+			ui.painter().rect_filled(egui::Rect::from_center_size(center,egui::Vec2::splat(32.0)),11,colors.text_strong.gamma_multiply(0.10));
+		}
+		let glyph = egui::Rect::from_center_size(center, egui::Vec2::splat(if glass {20.0} else {18.0}));
 		crate::icons::paint(ui.painter(), icon, glyph, color);
-		inset = 40.0;
+		inset = if glass { 51.0 } else { 40.0 };
 	}
 	// Long localized page names elide inside the row; hovering shows the full name.
 	let mut job = egui::text::LayoutJob::simple_singleline(
@@ -2788,7 +2933,7 @@ fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 }
 
 fn outline_tree(ui: &mut egui::Ui, outline: &mut crate::settings_page::Outline) {
-	const ROW: f32 = 28.0;
+	let row_height = if design::liquid(ui) { 36.0 } else { 28.0 };
 	if outline.titles.len() < 2 {
 		return;
 	}
@@ -2798,8 +2943,11 @@ fn outline_tree(ui: &mut egui::Ui, outline: &mut crate::settings_page::Outline) 
 		ui.spacing_mut().item_spacing.y = 0.0;
 		for (index, title) in outline.titles.iter().enumerate() {
 			let (rect, response) =
-				ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW), egui::Sense::click());
+				ui.allocate_exact_size(egui::vec2(ui.available_width(), row_height), egui::Sense::click());
 			let selected = outline.active == index;
+			if design::liquid(ui) && (selected || response.hovered() || response.has_focus()) {
+				design::lens(ui,rect.with_min_x(rect.left()+28.0).shrink(1.5),response.hovered(),selected,false);
+			}
 			response.widget_info(|| {
 				egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, title)
 			});
@@ -2976,7 +3124,7 @@ fn glass_track(ui: &mut egui::Ui, label: &str, value: &mut u8, ramp: Option<([u8
 	} else {
 		egui::Rect::from_center_size(egui::pos2(row.right()-width*0.23-12.0,row.center().y),egui::vec2(width*0.46,7.0))
 	};
-	let response = ui.interact(track.expand(11.0),ui.id().with(label),egui::Sense::click_and_drag());
+	let response = ui.interact(track.expand(11.0),ui.scope_id().with(label),egui::Sense::click_and_drag());
 	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider,ui.is_enabled(),label));
 	if let Some(pos) = response.interact_pointer_pos() {
 		*value = (255.0*((pos.x-track.left())/track.width()).clamp(0.0,1.0)).round() as u8;
@@ -2997,13 +3145,16 @@ fn glass_track(ui: &mut egui::Ui, label: &str, value: &mut u8, ramp: Option<([u8
 			if k == 0 { hsv = [0,255,255]; }
 			hsv[k] = (t*255.0) as u8;
 			design::glass_hsv(&hsv)
-		} else { design::mix(p.raised,p.accent,t) };
+		} else { design::mix(p.raised,p.text_strong,0.22) };
 		mesh.colored_vertex(egui::pos2(x,track.top()),color);
 		mesh.colored_vertex(egui::pos2(x,track.bottom()),color);
 		if i > 0 { let n = 2*i; mesh.add_triangle(n-2,n-1,n);mesh.add_triangle(n-1,n,n+1); }
 	}
 	painter.add(egui::Shape::mesh(mesh));
 	let center = egui::pos2(track.left()+track.width()*f32::from(*value)/255.0,track.center().y);
+	if ramp.is_none() {
+		painter.rect_filled(track.with_max_x(center.x),4,design::mix(p.accent,p.text_strong,0.55));
+	}
 	let knob = egui::Rect::from_center_size(center,egui::vec2(23.0,16.0));
 	painter.rect_filled(knob.expand(1.5),10,egui::Color32::from_black_alpha(125));
 	painter.rect_filled(knob,9,egui::Color32::WHITE);

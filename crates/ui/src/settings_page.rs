@@ -126,8 +126,10 @@ fn wide_row(
 	let detail = crate::i18n::translate_if_key(detail);
 	let p = design::palette(ui);
 	let width = ui.available_width();
+	let glass = design::liquid(ui) || design::matte();
+	let pad = if glass { 12.0 } else { 0.0 };
 	let inset = if leading.is_some() { 52.0 } else { 0.0 };
-	let text_width = (width - inset - 56.0).max(80.0);
+	let text_width = (width - inset - 56.0 - pad*2.0).max(80.0);
 	let family = design::medium_family(ui.ctx());
 	let name = ui.painter().layout(
 		title.clone(),
@@ -143,13 +145,16 @@ fn wide_row(
 	);
 	let text = name.size().y + 2.0 + line.size().y;
 	let (rect, response) =
-		ui.allocate_exact_size(vec2(width, text.max(40.0) + 12.0), egui::Sense::click());
+		ui.allocate_exact_size(vec2(width, text.max(40.0) + if glass {30.0} else {12.0}), egui::Sense::click());
 	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &title));
 	let hot = response.hovered() || response.has_focus();
-	if hot {
+	if glass {
+		design::glass_card(ui,rect.shrink2(vec2(1.0,3.0)),hot,false,false);
+	} else if hot {
 		ui.painter()
 			.rect_filled(rect.expand2(vec2(8.0, 0.0)), 8, p.hover);
 	}
+	let rect = rect.shrink2(vec2(pad,0.0));
 	if let Some(icon) = leading {
 		let tile =
 			egui::Rect::from_center_size(rect.left_center() + vec2(20.0, 0.0), vec2(40.0, 40.0));

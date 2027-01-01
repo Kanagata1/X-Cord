@@ -53,6 +53,126 @@ fn age(channel: &model::Channel) -> Option<String> {
 }
 
 impl MessagingUi {
+	pub(super) fn deck_home(&mut self, ui: &mut egui::Ui, state: &mut State) {
+		let rows = self.home_rows(state);
+		if rows.is_empty() {
+			return;
+		}
+		let (friends, requests) = state.home_request_parts();
+		let hidden =
+			crate::interface_tweaks::on(ui.ctx(), extensions::InterfaceTweak::HiddenRequestCounts);
+		let width = ui.available_width();
+		let stack = (width + 6.) / (rows.len() as f32) < 122.;
+		let w = if stack {
+			width + 6.
+		} else {
+			(width + 6.) / rows.len() as f32
+		};
+		let height = if stack { rows.len() as f32 * 44. } else { 46. };
+		let (bar, rack) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
+		let p = design::palette(ui);
+		for (i, page) in rows.into_iter().enumerate() {
+			let (ic, key, count, on) = match page {
+				HomePage::Friends => (
+					Icon::People,
+					"friends",
+					friends,
+					state.selected.is_none() && self.requests.page == page,
+				),
+				HomePage::Requests => (
+					Icon::Envelope,
+					"message-requests-title",
+					requests,
+					self.requests_open(state),
+				),
+			};
+			let title = crate::i18n::translate(key);
+			let count = if hidden { 0 } else { count };
+			let offset = if stack {
+				vec2(0., i as f32 * 44.)
+			} else {
+				vec2(i as f32 * w, 0.)
+			};
+			let r = egui::Rect::from_min_size(bar.min + offset, vec2(w - 6., 42.));
+			let hit = ui.interact(r, rack.id.with(i), egui::Sense::click());
+			hit.widget_info(|| {
+				egui::WidgetInfo::selected(
+					egui::Role::Button,
+					true,
+					on,
+					if count > 0 {
+						format!("{title}, {count}")
+					} else {
+						title.clone()
+					},
+				)
+			});
+			let ink = if on || hit.hovered() || hit.has_focus() {
+				p.text_strong
+			} else {
+				p.text
+			};
+			crate::fluid::surface(
+				ui,
+				&hit,
+				r,
+				13.,
+				if on { p.selected } else { p.raised },
+				p.accent,
+				on,
+			);
+			let inset = if count > 0 { 30. } else { 9. };
+			let text_width = r.width() - inset - 33.;
+			// The longer localized title remains the tooltip and accessible name.
+			let label_text = if page == HomePage::Requests && crate::i18n::current() == crate::i18n::Language::Russian {
+				"Запросы".to_owned()
+			} else {
+				title.clone()
+			};
+			let label = ui.painter().layout(
+				label_text.clone(),
+				egui::FontId::new(12.5, design::semibold_family(ui.ctx())),
+				ink,
+				text_width,
+			);
+			let show_icon = label.size().y <= 38.;
+			let (label, x) = if show_icon {
+				icons::paint(
+					ui.painter(),
+					ic,
+					egui::Rect::from_center_size(r.left_center() + vec2(17., 0.), vec2(17., 17.)),
+					ink,
+				);
+				(label, 32.)
+			} else {
+				(
+					ui.painter().layout(
+						label_text,
+						egui::FontId::new(12., design::semibold_family(ui.ctx())),
+						ink,
+						r.width() - inset - 8.,
+					),
+					8.,
+				)
+			};
+			ui.painter_at(r.shrink(2.)).galley(
+				r.left_center() + vec2(x, -label.size().y * 0.5),
+				label,
+				ink,
+			);
+			if count > 0 {
+				crate::notifications::badge(ui, r.right_center() - vec2(15., 0.), count, p.raised);
+			}
+			if hit
+				.on_hover_cursor(egui::CursorIcon::PointingHand)
+				.on_hover_text(title)
+				.clicked()
+			{
+				self.open_home_page(state, page);
+			}
+		}
+		ui.add_space(5.);
+	}
 	pub(super) fn home_rows(&self, state: &State) -> Vec<HomePage> {
 		let mut rows = Vec::with_capacity(2);
 		if self.interface_page == crate::interface_ui::InterfacePage::Tree {
@@ -104,10 +224,15 @@ impl MessagingUi {
 		let count = if hidden { 0 } else { count };
 		let (slot, _) =
 			ui.allocate_exact_size(vec2(ui.available_width(), height), egui::Sense::hover());
-		let rect = egui::Rect::from_min_size(
-			slot.min - vec2(0.0, index as f32 * (height - NAV_ROW)),
-			vec2(slot.width(), NAV_ROW),
-		);
+		let glass = design::glass_on(design::GLASS_ROWS);
+		let rect = if glass || design::matte() {
+			slot.shrink2(vec2(1.0, 5.0))
+		} else {
+			egui::Rect::from_min_size(
+				slot.min - vec2(0.0, index as f32 * (height - NAV_ROW)),
+				vec2(slot.width(), NAV_ROW),
+			)
+		};
 		let response = ui.interact(
 			rect,
 			ui.scope_id().with(("home-row", index)),
@@ -127,13 +252,15 @@ impl MessagingUi {
 		});
 		let hot = response.hovered() || response.has_focus();
 		let row = rect.shrink2(vec2(0.0, 1.0));
-		if active {
+		if glass {
+			design::lens(ui, row, hot, active, false);
+		} else if active {
 			ui.painter().rect_filled(row, 8, colors.selected);
 		} else if hot {
 			ui.painter()
 				.rect_filled(row, 8, design::row_highlight(ui, colors.hover, 1.0));
 		}
-		let ink = if active || hot {
+		let ink = if active || hot || glass {
 			colors.text_strong
 		} else {
 			colors.muted
@@ -143,12 +270,12 @@ impl MessagingUi {
 			ui.painter(),
 			icon,
 			egui::Rect::from_center_size(
-				pos2(row.left() + 24.0, row.center().y),
+				pos2(row.left() + if glass { 28.0 } else { 24.0 }, row.center().y),
 				egui::Vec2::splat(21.0),
 			),
 			ink,
 		);
-		let left = row.left() + 52.0;
+		let left = row.left() + if glass { 60.0 } else { 52.0 };
 		let right = row.right() - if count > 0 { 26.0 } else { 8.0 };
 		let mut text = ui.new_child(
 			egui::UiBuilder::new()

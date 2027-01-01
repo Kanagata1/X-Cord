@@ -29,6 +29,8 @@ $info = Join-Path $work 'BuildInfo.cs'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 try {
     Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'x-cord.exe')
+    Copy-Item -LiteralPath (Join-Path $root 'assets\lucide\LICENSE') -Destination (Join-Path $payload 'Lucide-LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $root 'assets\bootstrap\LICENSE') -Destination (Join-Path $payload 'Bootstrap-Icons-LICENSE.txt')
     $bytes = (Get-Item -LiteralPath $exe).Length + 8MB
     $references = @(
         "/reference:$(Join-Path $framework 'System.Xaml.dll')",
@@ -45,6 +47,8 @@ try {
         $content = '[assembly: System.Reflection.AssemblyTitle("' + $description + '")]' +
             '[assembly: System.Reflection.AssemblyDescription("' + $description + '")]' +
             '[assembly: System.Reflection.AssemblyProduct("X-Cord")]' +
+            '[assembly: System.Reflection.AssemblyInformationalVersion("' + $version + '")]' +
+            '[assembly: System.Reflection.AssemblyFileVersion("' + ($version -split '[-+]')[0] + '.0")]' +
             'internal static class BuildInfo {' +
             'internal static readonly bool Remove = ' + $remove + ';' +
             'internal const string Version = "' + $version + '";' +

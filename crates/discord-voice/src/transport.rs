@@ -762,7 +762,11 @@ async fn run_inner(
 					   local_activity=if (enabled || waiting) && !control.muted && !control.deafened && !stalled {
 						   crate::activity::hold_at(latest.as_ref().map_or(0.0, |frame| frame.iter().filter(|s| s.is_finite()).map(|s| s*s).sum()),local_activity,control.activity_threshold_db)
 					   } else {0};
-					   let active=enabled && !control.muted && !control.deafened && latest.is_some();
+					   let mut latest=latest;
+                       if crate::soundpad::mix(credentials.channel.0,enabled && !waiting && !control.muted && !control.deafened,&mut latest) {
+                           local_activity=local_activity.max(1);
+                       }
+                       let active=enabled && !control.muted && !control.deafened && latest.is_some();
 					   // Other participants keep the last speaking notification, so it follows detected
 					   // activity or held Push to Talk, not the presence of frames: an open microphone or
 					   // the gate's release margin keeps frames coming in silence.

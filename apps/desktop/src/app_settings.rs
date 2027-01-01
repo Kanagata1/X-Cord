@@ -126,7 +126,11 @@ impl Settings {
 			steady_refresh_prompted: ui.steady_refresh_prompted,
 			primary_color: ui.primary_color,
 			glass_disabled: ui.glass_disabled,
+			appearance_ready: ui.appearance_ready,
 			glass_style: ui.glass_style,
+			optics: ui.optics,
+            nova_chat: ui.nova_chat,
+            workspace_style: ui.workspace_style, kinetic: ui.kinetic, scene: ui.scene, custom_weather: ui.custom_weather, looks:ui.looks, spectrum:ui.spectrum,mio_settings:ui.mio_settings,mio_neutral:ui.mio_neutral,deck:ui.deck, chat_looks:ui.chat_looks.clone(),
 			camera_rate: ui.voice_camera_rate,
 			transparency_blur: ui.transparency_blur,
 			transparency: ui.transparency,
@@ -204,7 +208,11 @@ impl Settings {
 		ui.steady_refresh_prompted = !self.loaded || value.steady_refresh_prompted;
 		ui.primary_color = value.primary_color;
 		ui.glass_disabled = value.glass_disabled;
+		ui.appearance_ready = value.appearance_ready;
 		ui.glass_style = value.glass_style;
+		ui.optics = value.optics;
+        ui.nova_chat=value.nova_chat;
+        ui.workspace_style=value.workspace_style; ui.kinetic=value.kinetic; ui.scene=value.scene; ui.custom_weather=value.custom_weather; ui.looks=value.looks; ui.spectrum=value.spectrum;ui.mio_settings=value.mio_settings;ui.mio_neutral=value.mio_neutral;ui.deck=value.deck;ui.chat_looks.clone_from(&value.chat_looks);
 		ui.voice_camera_rate = value.camera_rate;
 		ui.transparency_blur = value.transparency_blur;
 		ui.transparency = value.transparency;

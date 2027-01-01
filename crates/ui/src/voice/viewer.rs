@@ -165,7 +165,7 @@ impl MessagingUi {
 					return;
 				}
 				let rect = ui.available_rect_before_wrap();
-				ui.painter().rect_filled(rect, 0, Color32::BLACK);
+				crate::stage_art::background(ui, rect);
 				if let Some(texture) = self.voice_streams[slot].texture {
 					self.stream_picture(ui, rect, user, texture, !floating);
 				} else {

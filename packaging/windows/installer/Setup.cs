@@ -176,14 +176,6 @@ internal sealed class InstallerWindow
     {
         this.window = window;
         Border card = Get<Border>("Card");
-        RadialGradientBrush glint = Get<RadialGradientBrush>("Glint");
-        if (!glint.IsFrozen)
-        {
-            card.MouseMove += delegate(object sender, MouseEventArgs e) {
-                Point p = e.GetPosition(card);
-                glint.Center = glint.GradientOrigin = new Point(p.X / card.ActualWidth, p.Y / card.ActualHeight);
-            };
-        }
         this.installed = installed;
         folder = Get<TextBox>("FolderPath");
         desktop = Get<ToggleButton>("DesktopShortcut");
@@ -343,14 +335,9 @@ internal sealed class InstallerWindow
         intro.Visibility = Visibility.Visible;
         intro.Opacity = 0;
         window.ContentRendered += delegate {
-            DoubleAnimation drift = Tween(-48, 48, 4900, 0);
-            drift.EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut };
-            drift.AutoReverse = true;
-            drift.RepeatBehavior = RepeatBehavior.Forever;
-            Get<Canvas>("Flow").RenderTransform.BeginAnimation(TranslateTransform.XProperty, drift);
             Zoom(intro, .72, 0);
             intro.BeginAnimation(UIElement.OpacityProperty, Tween(0, 1, 240, 0));
-            Get<TranslateTransform>("Sweep").BeginAnimation(TranslateTransform.XProperty, Tween(-1, 1, 820, 220));
+
             DoubleAnimation fade = Tween(1, 0, 230, 930);
             fade.Completed += delegate {
                 intro.Visibility = Visibility.Collapsed;

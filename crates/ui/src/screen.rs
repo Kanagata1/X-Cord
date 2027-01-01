@@ -87,7 +87,7 @@ impl Default for ScreenUi {
 			resolution: Resolution::Source,
 			quality_for: None,
 			previous_selection: None,
-			fps: 60,
+			fps: 30,
 			cursor: true,
 			audio: false,
 			audio_filter: AudioFilter::Source,
@@ -227,7 +227,8 @@ impl ScreenUi {
 		if !offered.contains(&self.resolution) {
 			self.resolution = preferred_resolution(&offered);
 		}
-		let rates: Vec<_> = offered_frame_rates(refresh).collect();
+		let limit = self.rate_limit();
+		let rates: Vec<_> = offered_frame_rates(refresh).filter(|v| *v<=limit).collect();
 		if !rates.contains(&self.fps) {
 			self.fps = rates
 				.into_iter()
@@ -235,6 +236,12 @@ impl ScreenUi {
 				.find(|fps| *fps <= self.fps)
 				.unwrap_or(30);
 		}
+	}
+
+	fn rate_limit(&self) -> u32 {
+		let (width,height,_) = self.geometry();
+		picture(self.resolution,width,height,self.sized_after_pick())
+			.map_or(30,|(w,h)| client_core::screen::max_share_fps(w,h))
 	}
 
 	fn settings(&self) -> Option<Settings> {
@@ -257,7 +264,7 @@ impl ScreenUi {
 			source: source.id,
 			width,
 			height,
-			fps: self.fps,
+			fps: self.fps.min(self.rate_limit()),
 			cursor: self.cursor,
 			audio: self.audio,
 			audio_filter: self.audio_filter,
@@ -547,13 +554,18 @@ impl ScreenUi {
 		ui.add_space(6.0);
 		ui.horizontal_wrapped(|ui| {
 			ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-			for fps in offered_frame_rates(refresh) {
+			let limit = self.rate_limit();
+			self.fps = self.fps.min(limit);
+			for fps in offered_frame_rates(refresh).filter(|v| *v <= limit) {
 				if segment(ui, &format!("{fps} fps"), self.fps == fps).clicked() {
 					self.fps = fps;
 				}
 			}
 		});
 		ui.add_space(4.0);
+		if self.rate_limit() == 30 {
+			ui.label("До 30 FPS. Для 60 FPS выберите 720p или 480p.");
+		}
 		ui.add(
 			egui::Label::new(
 				egui::RichText::new(crate::i18n::translate(
@@ -829,8 +841,10 @@ fn preferred_resolution(offered: &[Resolution]) -> Resolution {
 			.find(|item| matches!(item, Resolution::Preset { height: 720, .. }))
 			.unwrap_or(offered[offered.len() - 1])
 	} else {
-		// Source when the size is known, otherwise the largest preset (listed last).
-		offered[offered.len() - 1]
+		// Avoid starting a 4K encoder on a high-resolution desktop.
+		offered.iter().copied()
+			.find(|item| matches!(item, Resolution::Preset { height: 1080, .. }))
+			.unwrap_or(offered[offered.len() - 1])
 	}
 }
 
@@ -983,7 +997,7 @@ mod tests {
 					height: 720,
 				}
 			} else {
-				Resolution::Source
+				Resolution::Preset { width: 1920, height: 1080 }
 			}
 		);
 		// The Linux portal is sized after the pick, so it offers them all too.

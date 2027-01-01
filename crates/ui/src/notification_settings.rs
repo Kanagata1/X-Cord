@@ -169,7 +169,8 @@ mod tests {
 }
 impl MessagingUi {
 	pub(super) fn notification_settings(&mut self, ui: &mut egui::Ui, demo: bool) {
-		design::group(ui, "notification-settings-tab-overview", |ui| {
+		self.pad.notifications(ui);
+        design::group(ui, "notification-settings-tab-overview", |ui| {
 			design::switch(
 				ui,
 				"notification-settings-notification-settings-enable-desktop-notifications",

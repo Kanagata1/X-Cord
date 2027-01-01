@@ -73,10 +73,13 @@ pub fn offered_resolutions(
 	presets.chain(source)
 }
 
-pub fn offered_frame_rates(refresh_hz: u32) -> impl Iterator<Item = u32> {
-	[15, 30, 60, 90, 120]
-		.into_iter()
-		.filter(move |fps| *fps <= 60 || refresh_hz >= *fps)
+const SHARE_RATES: [u32; 3] = [15, 30, 60];
+pub fn offered_frame_rates(_refresh_hz: u32) -> impl Iterator<Item = u32> {
+	SHARE_RATES.into_iter()
+}
+
+pub fn max_share_fps(width: u32, height: u32) -> u32 {
+	if width.max(height) <= 1280 && width.min(height) <= 720 { 60 } else { 30 }
 }
 
 pub fn picture(
@@ -201,7 +204,8 @@ impl Settings {
 			&& self.height <= MAX_SHARE_HEIGHT
 			&& self.width.is_multiple_of(2)
 			&& self.height.is_multiple_of(2)
-			&& matches!(self.fps, 15 | 30 | 60 | 90 | 120)
+			&& SHARE_RATES.contains(&self.fps)
+			&& self.fps <= max_share_fps(self.width,self.height)
 	}
 
 	pub fn bit_rate(self) -> u32 {
@@ -218,12 +222,7 @@ impl Settings {
 			let scaled = 8_000_000u64 * pixels / (1920 * 1080);
 			u32::try_from(scaled.min(12_000_000)).unwrap_or(12_000_000)
 		};
-		let scale = match self.fps {
-			120 => 4,
-			90 => 3,
-			60 => 2,
-			_ => 1,
-		};
+		let scale = if self.fps == 60 { 2 } else { 1 };
 		base.saturating_mul(scale).min(16_000_000)
 	}
 }
@@ -258,6 +257,25 @@ impl Event {
 
 #[cfg(test)]
 mod audio_tests {
+	#[test]
+	fn share_rate_limit() {
+		for hz in [0,60,144,240] {
+			assert_eq!(super::offered_frame_rates(hz).collect::<Vec<_>>(), [15,30,60]);
+		}
+		let mut config = super::Settings {
+			source: super::SourceId::Display(1), width: 1920, height: 1080,
+			fps: 30, cursor: true, audio: false, audio_filter: super::AudioFilter::Source,
+		};
+		for fps in [0,15,30,60,61,90,120] {
+			config.fps = fps;
+			assert_eq!(config.valid(),matches!(fps,15 | 30));
+		}
+		config.width=1280;
+		config.height=720;
+		config.fps=60;
+		assert!(config.valid());
+	}
+
 	use super::{AudioApp, AudioFilter, MAX_AUDIO_APPS};
 
 	#[test]

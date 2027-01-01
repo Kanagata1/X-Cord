@@ -1,5 +1,6 @@
 
 #[cfg(not(target_os = "linux"))]
+#[derive(Default)]
 pub struct ReducedMotion {
 	seen: std::cell::Cell<Option<(std::time::Instant, bool)>>,
 }
@@ -10,9 +11,7 @@ impl ReducedMotion {
 		_runtime: &tokio::runtime::Runtime,
 		_wake: impl Fn() + Send + Sync + 'static,
 	) -> Self {
-		Self {
-			seen: std::cell::Cell::new(None),
-		}
+		Self::default()
 	}
 	pub fn on(&self) -> bool {
 		let now = std::time::Instant::now();

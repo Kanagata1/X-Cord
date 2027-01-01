@@ -71,7 +71,7 @@ impl Variant {
 	];
 	pub fn label(self) -> &'static str {
 		match self {
-			Variant::Standard => "Liquid Glass",
+			Variant::Standard => "Nova",
 			Variant::Eclipse => "Eclipse",
 			Variant::Slate => "Slate",
 			Variant::Nightfall => "Nightfall",
@@ -670,13 +670,21 @@ impl MessageCardSurface {
 	}
 }
 
-pub(crate) fn liquid(ui: &egui::Ui) -> bool {
-	ui.visuals().dark_mode && variant() == Variant::Standard && EXTENSION_THEME.get().is_none()
+pub const GLASS_OFF: u8 = 16;
+pub const LEGACY_GLASS: u8 = 32;
+pub(crate) fn matte() -> bool { EXTENSION_THEME.get().is_none() && !built_in_glass() }
+pub(crate) fn built_in_glass() -> bool {
+	EXTENSION_THEME.get().is_none() && GLASS_DISABLED.get() & (LEGACY_GLASS|GLASS_OFF) == LEGACY_GLASS
+}
+pub(crate) fn liquid(_ui: &egui::Ui) -> bool { built_in_glass() }
+pub(crate) fn glass_edge(ui: &egui::Ui) -> Color32 {
+	if ui.visuals().dark_mode { Color32::from_white_alpha(96) } else { Color32::from_rgba_unmultiplied(44,55,104,97) }
 }
 pub fn glass(ui: &egui::Ui, color: Color32) -> (Color32, Stroke) {
 	if liquid(ui) {
-		let shade = mix(color.to_opaque(), rgb(0x10162e), 0.63);
-		return (shade.gamma_multiply(0.85), Stroke::new(1.0, Color32::from_white_alpha(92)));
+		let shade = if ui.visuals().dark_mode { mix(color.to_opaque(), rgb(0x10162e), 0.63) } else { mix(color.to_opaque(), rgb(0xe4eaff), 0.60) };
+		let density = f32::from(STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10])/160.0;
+		return (shade.gamma_multiply(density.min(1.0)), Stroke::new(1.0, glass_edge(ui)));
 	}
 	let behind = u16::from(chat_alpha(ui));
 	if behind == 255 {
@@ -704,7 +712,7 @@ fn hairline(ui: &egui::Ui) -> Stroke {
 pub fn glass_frame(ui: &egui::Ui, color: Color32, margin: egui::Margin) -> egui::Frame {
 	let (fill, _) = glass(ui, color);
 	// Messages run right up to the composer, so it is outlined over opaque chat too.
-	let edge = if liquid(ui) { Stroke::new(1.0, Color32::from_white_alpha(105)) } else { hairline(ui) };
+	let edge = if liquid(ui) { Stroke::new(1.0, glass_edge(ui)) } else { hairline(ui) };
 	let inset = edge.width as i8;
 	egui::Frame::new()
 		.fill(fill)
@@ -968,12 +976,24 @@ fn resolved_colors(dark: bool, variant: Variant) -> Palette {
 }
 pub fn colors(dark: bool, variant: Variant) -> Palette {
 	let mut palette = resolved_colors(dark, variant);
-	if variant == Variant::Standard && EXTENSION_THEME.get().is_none() {
-		palette.backdrop = Some(if dark {
-			[rgb(0x514295), rgb(0x111535)]
-		} else {
-			[rgb(0xe4ddff), rgb(0xf4f3fc)]
-		});
+    if matte() && variant==Variant::Standard {
+        palette = control_colors(dark,variant);
+        palette.canvas=palette.chat;
+        palette.surface=palette.sidebar;
+    }
+    if built_in_glass() {
+		let tones = glass_tones(dark, variant);
+		palette.backdrop = Some(tones);
+		let controls = control_colors(dark, variant);
+		palette.text = controls.text;
+		palette.text_strong = controls.text_strong;
+		palette.muted = controls.muted;
+		palette.raised = controls.raised;
+		palette.base = controls.base;
+		palette.sidebar = controls.sidebar;
+		palette.chat = controls.chat;
+		palette.surface = controls.surface;
+		palette.canvas = controls.base;
 		for surface in [
 			&mut palette.base,
 			&mut palette.sidebar,
@@ -983,7 +1003,10 @@ pub fn colors(dark: bool, variant: Variant) -> Palette {
 			&mut palette.surface,
 		] {
 			let [r, g, b, _] = surface.to_srgba_unmultiplied();
-			*surface = Color32::from_rgba_unmultiplied(r, g, b, if dark { 74 + STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10] / 2 } else { 185 });
+			let a = STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10];
+			let tint = optics();
+			let glass = mix(Color32::from_rgb(r,g,b),glass_hsv(&tint[8..11]),0.12);
+			*surface = glass.gamma_multiply(f32::from(a)/255.0);
 		}
 	}
 	let (enabled, transparency, _) = window_effects();
@@ -1152,9 +1175,47 @@ fn with_stage_alpha(color: Color32) -> Color32 {
 	let [r, g, b, a] = color.to_srgba_unmultiplied();
 	Color32::from_rgba_unmultiplied(r, g, b, (u16::from(a) * 75 / 100) as u8)
 }
+fn glass_tones(dark: bool, variant: Variant) -> [Color32;2] {
+	let [a,b] = match variant {
+		Variant::Standard => [0x514295,0x111535],
+		Variant::Eclipse => [0x48475f,0x090916],
+		Variant::Slate => [0x52667f,0x162235],
+		_ => return builtin_colors(true,variant).backdrop.unwrap_or([rgb(0x514295),rgb(0x111535)]),
+	};
+	if dark { [rgb(a),rgb(b)] } else { [mix(rgb(a),rgb(0xdce5fe),0.52),mix(rgb(b),rgb(0xa6c8f6),0.76)] }
+}
 pub(crate) fn control_colors(dark: bool, variant: Variant) -> Palette {
 	let mut p = opaque_surfaces(resolved_colors(dark, variant));
-	if dark && variant == Variant::Standard && EXTENSION_THEME.get().is_none() {
+	if matte() && variant==Variant::Standard {
+        let tone=|d,l|rgb(if dark {d}else{l});
+        p.base=tone(0x10121b,0xeff1f8);
+        p.canvas=p.base;
+        p.sidebar=tone(0x191c29,0xffffff);
+        p.chat=tone(0x131621,0xf6f7fc);
+        p.surface=tone(0x1e2131,0xffffff);
+        p.raised=tone(0x252939,0xe8ecf5);
+        p.hover=tone(0x30364c,0xe0e5f5);
+        p.selected=mix(p.raised,p.accent,if dark {0.32}else{0.16});
+        p.border=tone(0x363b50,0xd4d8e6);
+        p.text=tone(0xe4e6f4,0x23283b);
+        p.text_strong=tone(0xfcfcff,0x12162a);
+        p.muted=tone(0xadb4cc,0x505973);
+        p.backdrop=None;
+        crate::workspace::tune(&mut p,dark);
+    } else if built_in_glass() && !dark {
+		let tint = glass_tones(false,variant)[0];
+		p.base = mix(rgb(0xb9c7e4),tint,0.12);
+		p.sidebar = mix(rgb(0xd0dbef),tint,0.10);
+		p.chat = mix(rgb(0xe0e7f6),tint,0.08);
+		p.raised = rgb(0xd2ddf3);
+		p.surface = rgb(0xe0e8fa);
+		p.hover = rgb(0xc0cfeb);
+		p.selected = rgb(0xb6c4ee);
+		p.border = rgb(0x8999bd);
+		p.text = rgb(0x192644);
+		p.text_strong = rgb(0x101a36);
+		p.muted = rgb(0x354464);
+	} else if built_in_glass() && variant == Variant::Standard {
 		p.base = rgb(0x15162f);
 		p.sidebar = rgb(0x20203f);
 		p.chat = rgb(0x191b36);
@@ -1190,6 +1251,19 @@ fn opaque_surfaces(mut palette: Palette) -> Palette {
 	}
 	palette
 }
+// Rim, corners, haze, shine, direction, dispersion, shadow, bend, HSV, pack, weight, button shape.
+pub const OPTICS: [u8;14] = [100,150,46,148,64,50,80,110,181,160,215,2,112,145];
+thread_local! {
+	static OPTICAL_STYLE: std::cell::Cell<[u8;14]> = const { std::cell::Cell::new(OPTICS) };
+}
+pub fn set_optics(value: Option<[u8;14]>) { OPTICAL_STYLE.set(value.unwrap_or(OPTICS)); }
+pub(crate) fn optics() -> [u8;14] { OPTICAL_STYLE.get() }
+pub(crate) fn glass_density() -> u8 { STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10].min(160) }
+pub(crate) fn glass_outline() -> u8 { STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[9] }
+pub(crate) fn button_radius(rect: egui::Rect) -> f32 {
+	(4.0 + f32::from(optics()[13])/255.0 * (rect.height()*0.5 - 4.0)).max(0.0)
+}
+
 pub const GLASS_DEFAULT: [u8; 11] = [0, 181, 155, 255, 166, 160, 68, 172, 0, 145, 130];
 thread_local! {
 	static STYLE_GLASS: std::cell::Cell<Option<[u8;11]>> = const { std::cell::Cell::new(None) };
@@ -1215,7 +1289,93 @@ thread_local! {
 pub fn set_glass_disabled(bits: u8) { GLASS_DISABLED.set(bits); }
 pub(crate) fn glass_on(bit: u8) -> bool {
 	GLASS_DISABLED.get() & bit == 0 && (bit == GLASS_PROFILE ||
-		(variant() == Variant::Standard && EXTENSION_THEME.get().is_none()))
+		built_in_glass())
+}
+
+pub(crate) fn glass_card(ui: &egui::Ui, rect: egui::Rect, hot: bool, selected: bool, stage: bool) {
+	if !rect.is_positive() || !ui.is_rect_visible(rect) { return; }
+	if matte() {
+        let p=palette(ui);
+        let fill=if stage {rgb(0x202236)} else if selected {p.selected} else if hot {p.hover} else {p.sidebar};
+        let radius=crate::workspace::style()[2];
+        ui.painter().rect_filled(rect,radius,fill);
+        if selected || stage {ui.painter().rect_stroke(rect,radius,(1.,if selected {mix(p.border,p.accent,0.55)}else{p.border}),egui::StrokeKind::Inside);}
+        return;
+    }
+    let accent = palette(ui).accent;
+    let dark = ui.visuals().dark_mode || stage;
+	let base = if dark { rgb(0x10142c) } else { rgb(0xf5f8ff) };
+	let tint = if selected { 0.53 } else if hot { 0.28 } else { 0.08 };
+	let opacity = if selected { 0.78 } else if stage && !ui.visuals().dark_mode { 0.63 } else { 0.42 };
+	let painter = ui.painter();
+	let o = optics();
+	let unit = |i: usize| f32::from(o[i])/255.0;
+	let radius = 4.0 + unit(1) * if stage { 34.0 } else { 26.0 };
+	let density = f32::from(STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[10])/130.0;
+	let dye = glass_hsv(&o[8..11]);
+	let body = mix(mix(base, accent, tint), dye, 0.21);
+	let alpha = (opacity*density).min(0.95);
+	let alpha = alpha + (1.0-alpha)*unit(2)*0.72;
+	for d in [1.0,2.0,3.0] {
+		painter.rect_stroke(rect.translate(egui::vec2(0.0,d)),radius,Stroke::new(d,Color32::from_black_alpha((unit(6)*52.0) as u8)),egui::StrokeKind::Inside);
+	}
+	painter.rect_filled(rect, radius, mix(body,if dark {rgb(0x697093)} else {Color32::WHITE},unit(2)*0.38).gamma_multiply(alpha));
+	let rim = if dark { Color32::WHITE } else { accent };
+	let strength = f32::from(STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[9]) / 160.0;
+	// Broad reflections fade before the rounded corners and leave the centre readable.
+	let mut mesh = egui::Mesh::default();
+	let sheen = mix(dye, Color32::WHITE, if dark { 0.38 } else { 0.12 });
+	let light = unit(3)*1.7;
+	let angle = unit(4)*std::f32::consts::TAU;
+	let gain = if stage { 0.37 } else if hot { 0.48 } else { 0.27 };
+	for j in 0..=8 {
+		let y = j as f32 / 8.0;
+		for i in 0..=24 {
+			let x = i as f32 / 24.0;
+			let d = x + 0.28 * y * angle.sin() + angle.cos()*0.17 + unit(7)*0.19*(2.0*y-1.0).powi(2);
+			let band = |centre: f32| (1.0 - (d - centre).abs() * 5.0).max(0.0).powi(2);
+			let fade = (x.min(1.0-x) * 9.0).min(1.0) * (4.0*y*(1.0-y));
+			let alpha = gain * light * fade * (band(0.30) + band(1.02));
+			mesh.colored_vertex(rect.min + rect.size() * egui::vec2(x,y), sheen.gamma_multiply(alpha));
+			if i > 0 && j > 0 {
+				let k = j * 25 + i;
+				mesh.add_triangle(k-26, k-25, k);
+				mesh.add_triangle(k-26, k, k-1);
+			}
+		}
+	}
+	painter.add(mesh);
+	if selected && !stage {
+		let marker = egui::Rect::from_center_size(rect.left_center()+egui::vec2(2.5,0.0),egui::vec2(3.0,rect.height()*0.43));
+		painter.rect_filled(marker,2,if dark { Color32::WHITE } else { palette(ui).text_strong });
+	}
+	let edge = if selected { 0.7 } else if hot { 0.52 } else { 0.24 };
+	let width = unit(0)*(rect.height()*0.32).min(18.0);
+	for (w, a) in [(width, 0.035*light), (width*0.45, 0.05*light), (1.0, edge*strength)] {
+		if w < 0.5 { continue; }
+		painter.rect_stroke(rect, radius, Stroke::new(w, rim.gamma_multiply(a)), egui::StrokeKind::Inside);
+	}
+	if o[5] > 0 {
+		for i in 0..12 {
+			let t = i as f32 / 12.0;
+			let hue = o[8].wrapping_add(42).wrapping_sub(i*7);
+			let clip = rect.with_min_x(rect.left()+rect.width()*t)
+				.with_max_x(rect.left()+rect.width()*(t+1.0/12.0));
+			painter.with_clip_rect(clip).rect_stroke(rect,radius,Stroke::new(1.5,glass_hsv(&[hue,180,255]).gamma_multiply(unit(5)*0.55)),egui::StrokeKind::Inside);
+		}
+	}
+	for (depth, alpha) in [(18.0, 0.035), (9.0, 0.05), (4.0, 0.075), (1.5, 0.31)] {
+		let clip = if angle.sin() >= 0.0 { rect.with_max_y(rect.top()+depth) } else { rect.with_min_y(rect.bottom()-depth) };
+		painter.with_clip_rect(clip)
+			.rect_stroke(rect, radius, Stroke::new(depth, Color32::WHITE.gamma_multiply(alpha * light)), egui::StrokeKind::Inside);
+	}
+	if hot && let Some(pos) = ui.ctx().pointer_hover_pos() {
+		let x = pos.x.clamp(rect.left()+radius.min(rect.width()/2.0), rect.right()-radius.min(rect.width()/2.0));
+		for i in 1..=12 {
+			let w = (i as f32 * 6.0).min((x-rect.left()).min(rect.right()-x));
+			painter.hline(x-w..=x+w, rect.top()+1.0, Stroke::new(1.5, Color32::from_white_alpha(22)));
+		}
+	}
 }
 
 pub(crate) fn lens(ui: &egui::Ui, rect: egui::Rect, hot: bool, selected: bool, round: bool) {
@@ -1223,17 +1383,22 @@ pub(crate) fn lens(ui: &egui::Ui, rect: egui::Rect, hot: bool, selected: bool, r
 	let p = palette(ui);
 	let dark = ui.visuals().dark_mode;
 	let shine = if dark { Color32::WHITE } else { p.accent };
-	let radius = if round { rect.height() / 2.0 } else { 13.0 };
+	let radius = if round { button_radius(rect) } else { 13.0 };
 	let fill = if dark && !round {
 		if selected { mix(rgb(0x252948), p.accent, 0.34).gamma_multiply(0.91) }
 		else { rgb(0x10152e).gamma_multiply(if hot { 0.36 } else { 0.56 }) }
 	} else if selected { mix(p.accent, shine, 0.32).gamma_multiply(0.45) }
 		else { shine.gamma_multiply(if hot { 0.14 } else { 0.045 }) };
-	let edge = shine.gamma_multiply((if selected { 0.64 } else if hot { 0.46 } else { 0.15 }) * f32::from(STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT)[9]) / 160.0);
+	let style = STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT);
+	let fill = if round && !selected {
+		mix(shine,p.accent,0.65).gamma_multiply(if hot { 0.32 } else { 0.16 })
+	} else { fill };
+	let fill = fill.gamma_multiply((f32::from(style[10])/130.0).min(1.5));
+	let edge = shine.gamma_multiply((if selected { 0.64 } else if hot { 0.46 } else { 0.15 }) * f32::from(style[9]) / 160.0);
 	ui.painter().rect(rect, radius, fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
 	let inner = rect.shrink(1.5);
 	if inner.is_positive() {
-		let glint = if selected || hot { 76 } else { 28 };
+		let glint = ((if selected || hot { 76.0 } else { 28.0 }) * f32::from(optics()[3])/148.0) as u8;
 		for (depth, alpha) in [(1.0, glint), (3.0, glint / 3), (6.0, glint / 7)] {
 			ui.painter().with_clip_rect(inner.with_max_y(inner.top() + depth))
 				.rect_filled(inner, radius, Color32::from_white_alpha(alpha));
@@ -1285,7 +1450,7 @@ pub fn paint_backdrop(ctx: &egui::Context) {
 	mesh.add_triangle(0, 2, 3);
 	ctx.layer_painter(egui::LayerId::background())
 		.add(egui::Shape::mesh(mesh));
-	if variant() == Variant::Standard && EXTENSION_THEME.get().is_none() && !has_image {
+	if built_in_glass() && !has_image {
 		paint_xcord_glass(
 			&ctx.layer_painter(egui::LayerId::background()),
 			rect,
@@ -1320,87 +1485,110 @@ pub(crate) fn paint_xcord_glass(
 	bottom: Color32,
 	dark: bool,
 ) {
-	const X: u32 = 150;
-	const Y: u32 = 100;
-	let lens = painter.ctx().pointer_hover_pos().map_or(egui::vec2(0.18, 0.10), |p| (p - rect.min) / rect.size());
+	if !rect.is_positive() || !painter.clip_rect().intersects(rect) { return; }
 	let custom = STYLE_GLASS.get().filter(|v| v[1..7] != GLASS_DEFAULT[1..7]);
 	let options = STYLE_GLASS.get().unwrap_or(GLASS_DEFAULT);
-	let tint = glass_hsv(&options[1..4]);
-	let foundation = glass_hsv(&options[4..7]);
-	let base_tone = if dark { mix(rgb(0x08091a), foundation, 0.62) } else { mix(Color32::WHITE, foundation, 0.18) };
-	let motion = if options[8] != 0 && options[0] == 0 && painter.ctx().input(|i| i.focused) {
-		painter.ctx().request_repaint_after(std::time::Duration::from_millis(33));
-		(painter.ctx().input(|i| i.time) * f64::from(options[8]) * 0.004).sin() as f32 * 0.11
+	let preset = variant() != Variant::Standard && custom.is_none();
+	let tones = glass_tones(true,variant());
+	let tint = if preset { mix(tones[0],Color32::WHITE,0.18) } else { glass_hsv(&options[1..4]) };
+	let foundation = if preset { tones[1] } else { glass_hsv(&options[4..7]) };
+	let base_tone = if dark { mix(rgb(0x08091a), foundation, 0.62) } else { mix(rgb(0xdde8fd), foundation, 0.25) };
+	// Flat and linear backgrounds need neither a texture nor a repaint clock.
+	let opacity = f32::from(top.a())/255.0;
+	if options[0] == 1 {
+		painter.rect_filled(rect,0,base_tone.gamma_multiply(opacity));
+		return;
+	}
+	if options[0] == 2 {
+		let mut mesh = egui::Mesh::default();
+		for (p,t) in [(rect.left_top(),0.0),(rect.right_top(),0.5),(rect.left_bottom(),0.5),(rect.right_bottom(),1.0)] {
+			mesh.colored_vertex(p,mix(base_tone,tint,t*if dark {0.58} else {0.24}).gamma_multiply(opacity));
+		}
+		mesh.add_triangle(0,1,2);
+		mesh.add_triangle(2,1,3);
+		painter.add(mesh);
+		return;
+	}
+	let ctx = painter.ctx();
+	let (active,time,pointer,dragging) = ctx.input(|i| (
+		i.focused && i.viewport().minimized != Some(true) && i.viewport().occluded != Some(true),
+		i.time,i.pointer.hover_pos(),i.pointer.primary_down(),
+	));
+	let phase = time * f64::from(options[8]) * 0.004;
+	let motion = if options[8] != 0 {
+		if active { ctx.request_repaint(); }
+		phase.sin() as f32 * 0.10
 	} else { 0.0 };
-	let mut mesh = egui::Mesh::default();
-	for j in 0..=Y {
-		for i in 0..=X {
-			let u = i as f32 / X as f32;
-			let v = j as f32 / Y as f32;
-			let x = (u - lens.x) / 0.55;
-			let y = (v - lens.y) / 0.58;
-			let r2 = x * x + y * y;
-			let (mut su, mut sv) = (u, v);
-			let mut shine = 0.0;
-			if r2 < 1.0 {
-				// Surface normal of a shallow spherical cap, smoothed at its rim.
-				let nx = x * 0.65;
-				let ny = y * 0.65;
-				let nz = (1.0 - nx * nx - ny * ny).sqrt();
-				let eta = 1.0 / 1.45_f32;
-				let k = 1.0 - eta * eta * (1.0 - nz * nz);
-				let factor = eta * nz - k.sqrt();
-				let fade = (1.0 - r2).min(1.0).powf(0.35);
-				su = (u + nx * factor * 0.22 * fade).clamp(0.0, 1.0);
-				sv = (v + ny * factor * 0.20 * fade).clamp(0.0, 1.0);
-				let fresnel = 0.034 + 0.966 * (1.0 - nz).powi(5);
-				let light = (nx * -0.30 + ny * -0.40 + nz * 0.866).clamp(0.0, 1.0);
-				shine = (light.powi(22) * 0.20 + fresnel * 0.18) * fade;
-			}
-			let color = mix(
-				{
-					let base = if custom.is_some() { mix(base_tone, tint, (1.0 - su) * 0.22) }
-						else { mix(top.to_opaque(), bottom.to_opaque(), (su + sv) * 0.5) };
-					let arc = sv - 0.64 - 0.26 * (su * 5.3 + 0.45).sin();
-					let band = (-arc * arc * 24.0).exp();
-					let rim = (-arc.abs() * 65.0).exp();
-					let hue = if custom.is_some() { tint } else { mix(tint, rgb(0x48cbff), (su * 7.0).sin().abs()) };
-					let strength = (if dark { 0.82 } else { 0.34 }) * (f32::from(options[7])/172.0).clamp(1.0,1.2);
-					let wash = mix(base, hue, band * strength);
-					if dark {
-						// Two curved folds with a broad reflection and a narrow bright edge.
-						let fold = motion + su + sv * 0.49 + 0.075 * (sv * 6.0 + su * 3.0).sin();
-						let ridge = |d: f32, w: f32| (-(d / w).powi(2)).exp();
-						let reflection = ridge(fold - 0.42, 0.071) + ridge(fold - 1.14, 0.105);
-						let silk = ridge(fold - 0.36, 0.017) + ridge(fold - 1.04, 0.021);
-						let shade = mix(wash, rgb(0x070b22), 0.48 + 0.24 * (fold * 19.0).cos());
-						let iridescent = mix(shade, mix(tint, if custom.is_some() { foundation } else { rgb(0x92e4ff) }, sv), reflection * 0.87);
-						mix(iridescent, rgb(0xe4eaff), (silk * 0.58 + rim * 0.35).min(1.0))
-					} else { mix(wash, Color32::WHITE, rim * 0.38) }
-				},
-				if dark {
-					Color32::from_rgb(180, 161, 255)
+
+	// A bounded pair of textures per context. Motion and pointer movement change
+	// only the sampling coordinates. Never hold the context lock during upload.
+	let slot = egui::Id::unique(("xcord-silk",rect == ctx.content_rect(),rect.height()<=110.0));
+	let key = egui::Id::unique((top.to_opaque(),bottom.to_opaque(),dark,tint,foundation,custom.is_some(),preset,options[7]));
+	type Cache = (egui::Id, bool, egui::TextureHandle);
+	let stored = ctx.data(|d| d.get_temp::<Cache>(slot));
+	let texture = if let Some((_,_,handle)) = stored.filter(|(k,small,_)| *k==key && (!*small || dragging)) {
+		handle
+	} else {
+		// During palette scrubbing use a cheaper draft, refreshed on release.
+		let (width,height) = if dragging {(160,96)} else {(640,360)};
+		let mut pixels = Vec::with_capacity(width*height);
+		let strength = f32::from(options[7])/172.0;
+		let highlight = if dark {rgb(0xe4eaff)} else {rgb(0xf6faff)};
+		for j in 0..height {
+			let v = j as f32 / (height-1) as f32;
+			for i in 0..width {
+				let u = i as f32 / (width-1) as f32 * 1.24 - 0.12;
+				let arc = v - 0.64 - 0.26 * (u * 5.3 + 0.45).sin();
+				let band = (-arc * arc * 24.0).exp();
+				let fold = u + v*0.49 + 0.075 * (v*6.0+u*3.0).sin();
+				let ridge = |d:f32,w:f32| (-(d/w).powi(2)).exp();
+				let reflection = ridge(fold-0.42,0.071) + ridge(fold-1.14,0.105);
+				let silk = ridge(fold-0.36,0.017) + ridge(fold-1.04,0.021);
+				let rim = ridge(arc,0.019);
+				let shade = if dark {
+					let base = if custom.is_some() { mix(base_tone,tint,(1.0-u).max(0.0)*0.22) }
+						else { mix(top.to_opaque(),bottom.to_opaque(),((u+v)*0.5).clamp(0.0,1.0)) };
+					let hue = if custom.is_some() || preset {tint} else {mix(tint,rgb(0x48cbff),(u*7.0).sin().abs())};
+					let wash = mix(base,hue,band*0.82);
+					let shade = mix(wash,rgb(0x070b22),0.48+0.24*(fold*19.0).cos());
+					let edge = if custom.is_some() || preset {foundation} else {rgb(0x92e4ff)};
+					mix(shade,mix(tint,edge,v),reflection*0.87)
 				} else {
-					Color32::WHITE
-				},
-				shine,
-			);
-			mesh.colored_vertex(
-				rect.min + egui::vec2(u * rect.width(), v * rect.height()),
-				match options[0] {
-					1 => base_tone,
-					2 => mix(base_tone, tint, (su + sv) * if dark { 0.29 } else { 0.12 }),
-					_ => mix(base_tone, color, (f32::from(options[7])/172.0).min(1.0)),
-				}.gamma_multiply(f32::from(top.a()) / 255.0),
-			);
-			if i > 0 && j > 0 {
-				let d = j * (X + 1) + i;
-				mesh.add_triangle(d - X - 2, d - X - 1, d);
-				mesh.add_triangle(d - X - 2, d, d - 1);
+					mix(mix(base_tone,tint,0.12+0.18*band),rgb(0x98cce9),0.38*reflection)
+				};
+				let glint = (silk*0.58+rim*0.35)*strength;
+				pixels.push(mix(base_tone,mix(shade,highlight,glint.min(1.0)),strength.min(1.0)));
+			}
+		}
+		let handle = ctx.load_texture("X-Cord silk",egui::ColorImage::new([width,height],pixels),egui::TextureOptions::LINEAR);
+		ctx.data_mut(|d| d.insert_temp(slot,(key,dragging,handle.clone())));
+		handle
+	};
+	let lens = pointer.map_or(egui::vec2(0.18,0.10),|p| (p-rect.min)/rect.size());
+	let (cols,rows) = (40u32,24u32);
+	let mut mesh = egui::Mesh::with_texture(texture.id());
+	mesh.vertices.reserve(((cols+1)*(rows+1)) as usize);
+	mesh.indices.reserve((cols*rows*6) as usize);
+	for j in 0..=rows {
+		for i in 0..=cols {
+			let uv = egui::vec2(i as f32 / cols as f32,j as f32 / rows as f32);
+			let delta = uv-lens;
+			let influence = (1.0-delta.length_sq()*3.2).max(0.0);
+			let sample = uv-delta*(0.095*influence*influence);
+			let color = Color32::from_white_alpha(top.a());
+			mesh.vertices.push(egui::epaint::Vertex {
+				pos: rect.min+uv*rect.size(),
+				uv: egui::pos2((sample.x+motion+0.12)/1.24,sample.y),
+				color,
+			});
+			if i>0 && j>0 {
+				let d=j*(cols+1)+i;
+				mesh.add_triangle(d-cols-2,d-cols-1,d);
+				mesh.add_triangle(d-cols-2,d,d-1);
 			}
 		}
 	}
-	painter.add(egui::Shape::mesh(mesh));
+	painter.add(mesh);
 }
 
 pub const SEMIBOLD: &str = "semibold";
@@ -2170,7 +2358,7 @@ pub fn secondary_button_width(ui: &egui::Ui, label: &str, min: f32) -> f32 {
 }
 fn paint_button_surface(ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, fill: Color32, stroke: Stroke) {
 	let painter = ui.painter();
-	if variant() == Variant::Standard && EXTENSION_THEME.get().is_none() {
+	if built_in_glass() {
 		let glow = ui.ctx().animate_bool(response.id.with("glass"), response.hovered());
 		let radius = (rect.height() * 0.46) as u8;
 		painter.rect(rect, radius, fill, stroke, egui::StrokeKind::Inside);
@@ -3083,7 +3271,7 @@ pub fn switch(
 		ui.style().animation_time * 1.25,
 		egui::emath::easing::cubic_out,
 	);
-	let frosted = liquid(ui) && crate::settings_page::active();
+	let frosted = liquid(ui) && ui.visuals().dark_mode && crate::settings_page::active();
 	let mut fill = if frosted {
 		rgb(0x474866).lerp_to_gamma(rgb(0xf2f1ff), on)
 	} else { p.base.lerp_to_gamma(p.accent, on) };
@@ -3417,7 +3605,7 @@ pub fn list_height(ui: &egui::Ui, reserved: f32) -> f32 {
 pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 	if crate::settings_page::active() {
 		if liquid(ui) {
-			return egui::Frame::new().fill(Color32::from_rgba_unmultiplied(13,16,42,158))
+			return egui::Frame::new().fill(if ui.visuals().dark_mode { Color32::from_rgba_unmultiplied(13,16,42,158) } else { Color32::from_rgba_unmultiplied(228,237,254,158) })
 				.stroke(Stroke::new(1.0, Color32::from_white_alpha(81)))
 				.corner_radius(16).inner_margin(egui::Margin::symmetric(14,10))
 				.show(ui, |ui| { ui.set_width(ui.available_width()); add(ui) }).inner;

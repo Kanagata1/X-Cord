@@ -1062,24 +1062,25 @@ impl Picker {
 		}
 		let was_open = self.open;
 		// Rightmost first: the composer lays these out right-to-left like Discord's tray.
+		let size = if ui.available_width() >= 320.0 { 36.0 } else { 28.0 };
 		let trigger = crate::icons::toggle(
 			ui,
 			crate::icons::Icon::Smile,
-			28.0,
+			size,
 			self.open && self.tab == Tab::Emoji,
 			&crate::i18n::translate("emoji-picker-show-insert-an-emoji"),
 		);
 		let sticker_trigger = crate::icons::toggle(
 			ui,
 			crate::icons::Icon::Sticker,
-			28.0,
+			size,
 			self.open && self.tab == Tab::Stickers,
 			&crate::i18n::translate("emoji-picker-show-send-a-sticker"),
 		);
 		let gif_trigger = crate::icons::toggle(
 			ui,
 			crate::icons::Icon::Gif,
-			28.0,
+			size,
 			self.open && self.tab == Tab::Gifs,
 			&crate::i18n::translate("emoji-picker-show-send-a-gif"),
 		);

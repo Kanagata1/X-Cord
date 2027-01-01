@@ -1355,12 +1355,15 @@ fn validate_frame(frame: &RawFrame) -> Result<(usize, usize), &'static str> {
 
 pub(super) fn preview_frame(frame: &RawFrame) -> Result<image::RgbaImage, &'static str> {
 	let (row_bytes, _) = validate_frame(frame)?;
-	let mut image = image::RgbaImage::new(frame.width, frame.height);
-	for (y, row) in image.chunks_mut(frame.width as usize * 4).enumerate() {
-		let start = y * frame.stride;
+	// Bound the local texture and its upload, leaving the encoder's source untouched.
+	let step = frame.width.max(frame.height).div_ceil(960).max(1);
+	let mut image = image::RgbaImage::new(frame.width.div_ceil(step),frame.height.div_ceil(step));
+	let stride = image.width() as usize * 4;
+	for (y, row) in image.chunks_mut(stride).enumerate() {
+		let start = y * step as usize * frame.stride;
 		let (dst_pixels, _) = row.as_chunks_mut::<4>();
 		let (src_pixels, _) = frame.data[start..start + row_bytes].as_chunks::<4>();
-		for (dst, src) in dst_pixels.iter_mut().zip(src_pixels) {
+		for (dst, src) in dst_pixels.iter_mut().zip(src_pixels.iter().step_by(step as usize)) {
 			*dst = [src[2], src[1], src[0], 255];
 		}
 	}
@@ -1534,8 +1537,9 @@ mod tests {
 				data: vec![0; width as usize * height as usize * 4],
 			};
 			let preview = preview_frame(&frame).unwrap();
-			assert_eq!((preview.width(), preview.height()), (width, height));
-			assert_eq!(preview.as_raw().len(), width as usize * height as usize * 4);
+			let step = width.max(height).div_ceil(960);
+			assert_eq!(preview.dimensions(), (width.div_ceil(step), height.div_ceil(step)));
+			assert!(preview.as_raw().len() <= 960*960*4);
 		}
 		assert!(
 			preview_frame(&RawFrame {

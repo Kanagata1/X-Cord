@@ -338,7 +338,7 @@ impl Encoder {
 	}
 }
 
-const SCREEN_KEYFRAME_SECONDS: u32 = 10;
+const SCREEN_KEYFRAME_SECONDS: u32 = 2;
 
 fn keyframe_seconds(profile: Profile) -> u32 {
 	match profile {

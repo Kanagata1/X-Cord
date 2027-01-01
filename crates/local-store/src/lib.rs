@@ -110,8 +110,33 @@ pub struct AppPreferences {
 	pub primary_color: Option<[u8; 3]>,
 	#[serde(default)]
 	pub glass_disabled: u8,
+	#[serde(default = "existing_preferences")]
+	pub appearance_ready: bool,
 	#[serde(default)]
 	pub glass_style: Option<[u8; 11]>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub optics: Option<[u8; 14]>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub nova_chat: Option<[u8;10]>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub workspace_style: Option<[u8;8]>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub kinetic: Option<[u8;7]>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub scene: Option<[u8;11]>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub custom_weather: Option<bool>,
+    pub looks: [Option<model::SavedAppearance>;3],
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub spectrum: Option<model::Spectrum>,
+    #[serde(default)]
+    pub mio_settings: Option<[u8;5]>,
+    #[serde(default)]
+    pub mio_neutral:bool,
+    #[serde(default)]
+    pub deck: Option<[u8;8]>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub chat_looks: Vec<model::ChannelLook>,
 	#[serde(default)]
 	pub camera_rate: model::voice_settings::CameraFrameRate,
 	pub transparency_blur: bool,
@@ -156,6 +181,9 @@ pub struct AppPreferences {
 	pub reduce_motion: model::ReduceMotion,
 	pub dm_call_heights: [u16; 2],
 }
+// Old preference rows belong to existing installations. Only a new store needs setup.
+fn existing_preferences() -> bool { true }
+
 impl Default for AppPreferences {
 	fn default() -> Self {
 		Self {
@@ -182,7 +210,11 @@ impl Default for AppPreferences {
 			show_server_list: true,
 			primary_color: None,
 			glass_disabled: 0,
+			appearance_ready: false,
 			glass_style: None,
+			optics: None,
+            nova_chat: None,
+            workspace_style: None, kinetic: None, scene: None, custom_weather: None, looks:[None;3], spectrum:None,mio_settings:None,mio_neutral:false,deck:None,chat_looks:Vec::new(),
 			camera_rate: Default::default(),
 			transparency_blur: false,
 			transparency: 15,
@@ -2432,11 +2464,36 @@ mod tests {
 	}
 
 	#[test]
-	fn app_preferences_round_trip_and_reject_invalid_replacement() {
+	fn appearance_slots_roundtrip() {
+        let store=LocalStore::initialize(Connection::open_in_memory().unwrap()).unwrap();
+        let mut prefs=AppPreferences::default();
+        for n in 0..24 {
+            prefs.chat_looks.push(model::ChannelLook{
+                owner:model::Id(u64::MAX),channel:model::Id(u64::MAX-n),
+                scene:[2;11],spectrum:model::Spectrum::default()
+            });
+        }
+        prefs.custom_weather=Some(false);
+        prefs.spectrum=Some(model::Spectrum::default());
+        prefs.mio_settings=Some([2,67,4,0,1]);
+        prefs.deck=Some([1,1,77,1,1,1,0,2]);
+        prefs.looks[2]=Some(model::SavedAppearance{accent:Some([220,33,78]),scene:[2;11],..Default::default()});
+        store.save_app_preferences(&prefs).unwrap();
+        let loaded=store.app_preferences().unwrap();
+        assert_eq!(loaded.looks,prefs.looks);
+        assert_eq!(loaded.custom_weather,Some(false));
+        assert_eq!(loaded.spectrum,prefs.spectrum);
+        assert_eq!(loaded.mio_settings,prefs.mio_settings);
+        assert_eq!(loaded.deck,prefs.deck);
+        assert_eq!(loaded.chat_looks,prefs.chat_looks);
+    }
+    #[test]
+    fn app_preferences_round_trip_and_reject_invalid_replacement() {
 		let store = LocalStore::initialize(Connection::open_in_memory().unwrap()).unwrap();
 		assert_eq!(store.app_preferences().unwrap(), AppPreferences::default());
 		let legacy: AppPreferences =
 			serde_json::from_str(r#"{"voice_noise_suppression":true}"#).unwrap();
+		assert_eq!(legacy.custom_weather, None);
 		assert!(legacy.voice_processing.is_none());
 		assert!(legacy.voice_noise_suppression);
 		assert!(

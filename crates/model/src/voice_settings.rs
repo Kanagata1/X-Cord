@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CameraFrameRate {
 	Fps15,
-	Fps30,
 	#[default]
+	Fps30,
 	Fps60,
 }
 

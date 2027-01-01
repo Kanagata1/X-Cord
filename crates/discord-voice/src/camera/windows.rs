@@ -2,7 +2,7 @@
 
 mod directshow;
 
-use super::{FrameGate, HEIGHT, Shared, WIDTH, format, frame_interval};
+use super::{FrameGate, HEIGHT, Shared, WIDTH, format};
 use std::{
 	marker::PhantomData,
 	rc::Rc,
@@ -11,7 +11,6 @@ use std::{
 		atomic::{AtomicI32, Ordering},
 		mpsc::{self, SyncSender},
 	},
-	thread,
 	time::{Duration, Instant},
 };
 use windows::{
@@ -228,11 +227,10 @@ pub(super) fn run(
 		reader
 	};
 	let mut last_frame = Instant::now();
+	let mut gate = FrameGate::new(shared.rate);
+	// SAFETY: Async reader, with one outstanding request and a one-frame channel.
+	unsafe { reader.ReadSample(VIDEO, 0, None, None, None, None) }.map_err(|_| UNAVAILABLE)?;
 	while !shared.stopped.load(Ordering::Acquire) {
-		let requested = Instant::now();
-		// SAFETY: Async reader returns immediately; callbacks never request more
-		// samples. A stalled device cannot trap the worker in synchronous ReadSample.
-		unsafe { reader.ReadSample(VIDEO, 0, None, None, None, None) }.map_err(|_| UNAVAILABLE)?;
 		let result = loop {
 			if shared.stopped.load(Ordering::Acquire) {
 				return Ok(());
@@ -249,14 +247,15 @@ pub(super) fn run(
 		if result.changed {
 			stride.store(output_stride(&reader)?, Ordering::Release);
 		}
+		if shared.stopped.load(Ordering::Acquire) { break; }
+		// SAFETY: The prior callback has delivered its owned RGB buffer. Overlap the
+		// next capture with encoding, without accumulating samples behind the encoder.
+		unsafe { reader.ReadSample(VIDEO, 0, None, None, None, None) }.map_err(|_| UNAVAILABLE)?;
 		if let Some(rgb) = result.rgb {
 			last_frame = Instant::now();
-			if !shared.stopped.load(Ordering::Acquire) {
+			if gate.admit(last_frame) {
 				emit(rgb)?;
 			}
-		}
-		if let Some(remaining) = frame_interval(shared.rate).checked_sub(requested.elapsed()) {
-			thread::sleep(remaining);
 		}
 	}
 	Ok(())

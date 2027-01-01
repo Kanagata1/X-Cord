@@ -5,7 +5,6 @@ mod source;
 #[path = "audio/streaming.rs"]
 mod streaming;
 use model::Attachment;
-#[cfg(any(test, all(debug_assertions, feature = "demo")))]
 use std::io::Cursor;
 use std::{
 	sync::{
@@ -24,7 +23,6 @@ use symphonia::core::{
 use tokio::sync::{Notify, watch};
 
 // Whole-file fixture helpers are bounded separately from the streaming player.
-#[cfg(any(test, all(debug_assertions, feature = "demo")))]
 const MAX_FIXTURE_BYTES: usize = 20 * 1024 * 1024;
 const MAX_SAMPLES: usize = 64 * 1024 * 1024 / size_of::<f32>();
 const MAX_SECONDS: u64 = 600;
@@ -416,14 +414,25 @@ async fn fetch(
 	}
 }
 
-#[cfg(any(test, all(debug_assertions, feature = "demo")))]
+pub(crate) fn clip(bytes:Vec<u8>,seconds:usize)->Result<Vec<f32>, &'static str>{
+ let pcm=decode(bytes,&||true)?;
+ if pcm.rate==0 || pcm.channels==0 || pcm.samples.is_empty() || pcm.samples.len()>seconds*pcm.channels*pcm.rate as usize{return Err("Проверьте длительность файла")}
+ let mono:Vec<_>=pcm.samples.chunks_exact(pcm.channels).map(|p|p.iter().sum::<f32>()/pcm.channels as f32).collect();
+ Ok(resample(&mono,pcm.rate,48000).collect())
+}
+pub(crate) fn resample(data:&[f32],from:u32,to:u32)->impl Iterator<Item=f32>+'_{
+ (0..data.len()*to as usize/from as usize).map(move |i|{
+ let p=i as f64*from as f64/to as f64;
+ let j=p as usize;
+ data[j]+(data[(j+1).min(data.len()-1)]-data[j])*p.fract() as f32
+ })
+}
 struct Pcm {
 	samples: Vec<f32>,
 	channels: usize,
 	rate: u32,
 }
 
-#[cfg(any(test, all(debug_assertions, feature = "demo")))]
 fn decode(mut bytes: Vec<u8>, current: &impl Fn() -> bool) -> Result<Pcm, &'static str> {
 	if !current() {
 		return Err("Cancelled");
@@ -760,7 +769,6 @@ fn prepare_media(bytes: &mut Vec<u8>) -> Result<(), &'static str> {
 
 // Symphonia's Ogg comments do not honor MetadataOptions. Bound header allocation before probing;
 // this only checks page framing/header sizes, leaving CRCs and stream decoding to Symphonia.
-#[cfg(any(test, all(debug_assertions, feature = "demo")))]
 fn check_ogg_headers(bytes: &[u8], current: &impl Fn() -> bool) -> Result<(), &'static str> {
 	let mut offset = 0;
 	let mut serial = None;

@@ -37,7 +37,7 @@ pub const fn camera_bitrate(rate: CameraFrameRate) -> u32 {
 pub const MAX_ENCODED_BYTES: usize = 256 * 1024;
 const HARDWARE_STALL: Duration = Duration::from_secs(2);
 const fn keyframe_interval(fps: u32) -> u32 {
-	fps * 4
+	fps * 2
 }
 pub const SUPPORTED: bool = cfg!(any(
 	target_os = "macos",

@@ -1,35 +1,42 @@
 <div align="center">
 
-<img src=".github/assets/x-cord-hero.svg" alt="X-Cord — настольный клиент Discord" width="100%">
+<a name="x-cord"></a>
+<img src=".github/assets/x-cord-hero.svg" width="100%" alt="X-Cord — неофициальный клиент Discord для Windows">
 
-# X-Cord
+<br><br>
 
-**Настольный клиент Discord на Rust**
+<a href="https://github.com/Kanagata1/X-Cord/releases/latest/download/X-Cord-Installer.exe"><img src=".github/assets/download-windows.svg" alt="Скачать X-Cord для Windows" width="284"></a>
 
-Сообщения, звонки, темы и расширения в интерфейсе на egui.
-
-[![Rust](https://img.shields.io/badge/Rust-1.100.1-DEA584?style=flat-square&logo=rust&logoColor=white)](rust-toolchain.toml)
-[![Windows](https://img.shields.io/badge/Windows-Build-0078D4?style=flat-square&logo=windows&logoColor=white)](#windows)
-[![WebAssembly](https://img.shields.io/badge/Extensions-WebAssembly-654FF0?style=flat-square&logo=webassembly&logoColor=white)](#development)
-[![GitHub](https://img.shields.io/badge/Source-GitHub-24292F?style=flat-square&logo=github&logoColor=white)](https://github.com/Kanagata1/X-Cord)
-
-**[Возможности](#features) · [Сборка](#windows) · [Архитектура](#architecture) · [Разработка](#development)**
+**[Что нового в 0.7.2](https://github.com/Kanagata1/X-Cord/releases/tag/v0.7.2)** · [Все версии](https://github.com/Kanagata1/X-Cord/releases) · [Сборка](#windows) · [Разработка](#development) · [Обратная связь](https://github.com/Kanagata1/X-Cord/issues)
 
 </div>
 
----
+## Настройте X-Cord под себя
 
-<a name="features"></a>
+Откройте **Студию** на боковой панели. Выберите фон, а затем решите, где удобнее держать беседы. Можно оставить список слева, перенести его вправо в режиме «Журнал» или открыть несколько чатов во вкладках.
 
-## Возможности
+<table>
+<tr>
+<td width="50%"><img src="assets/xcord/optic.png" width="100%" alt="Фиолетовые стеклянные ленты на тёмном фоне"><br><b>Оптика</b> · Стекло и холодный свет</td>
+<td width="50%"><img src="assets/xcord/ember.png" width="100%" alt="Тёмные волны с медными бликами"><br><b>Резонанс</b> · Металл и тёплые блики</td>
+</tr>
+</table>
 
-| | |
+| Раздел | Что можно сделать |
 | :--- | :--- |
-| **Сообщения**<br>Личные сообщения, каналы, ветки, реакции, вложения и поиск. | **Голос и видео**<br>Звонки, голосовые каналы, камера и демонстрация экрана. |
-| **Настройка интерфейса**<br>Темы, горячие клавиши, уведомления и выбор аудиоустройств. | **Расширения**<br>Плагины WebAssembly с объявляемыми разрешениями и SDK на Rust. |
-| **Локальное хранение**<br>Кеш и настройки с использованием SQLite. | **Локализация**<br>Интерфейс на русском и других языках. |
+| **Студия** | Выбрать тему, цвет акцента и форму кнопок. Настроить прозрачность Liquid Glass, добавить кометы, снег или искры при наборе. |
+| **Мио** | Попросить помощницу поставить таймер или прочитать сообщение вслух. Чтение доступно только в открытой личной беседе один на один. Для речи нужен русский голос Windows. |
+| **Саундпад** | Добавить звуки из файлов, проверить громкость в наушниках и воспроизвести выбранный звук в звонке. |
+| **Звонки** | Включить камеру, показать экран и управлять микрофоном с панели звонка. |
+| **Уведомления** | Выбрать свой звук для новых сообщений. |
 
-> X-Cord — неофициальный клиент, не связанный с Discord. Возможности захвата экрана и камеры зависят от ОС и оборудования. Использование стороннего клиента может подпадать под ограничения правил сервиса. Не публикуйте токены, пароли и файлы сессий.
+## Установка и обновление
+
+1. Скачайте [X-Cord-Installer.exe](https://github.com/Kanagata1/X-Cord/releases/latest/download/X-Cord-Installer.exe). Контрольная сумма SHA-256 указана в [описании выпуска](https://github.com/Kanagata1/X-Cord/releases/latest).
+2. Если X-Cord уже установлен, полностью закройте его через значок в трее.
+3. Запустите установщик и нажмите **«Установить»** или **«Обновить»**. При обновлении поверх текущей версии настройки сохраняются.
+
+> X-Cord — независимый проект, не связанный с Discord. Использование стороннего клиента может подпадать под ограничения правил сервиса. Не публикуйте токены, пароли и файлы сессий.
 
 ---
 
@@ -63,7 +70,7 @@ Set-Location X-Cord
 <summary><b>Создание установщика</b></summary>
 <br>
 
-Установите NSIS и убедитесь, что `makensis.exe` доступен в PATH или в `.build-tools\nsis`. После release-сборки выполните
+Для упаковки нужны .NET Framework 4.8 с компонентами WPF и NSIS. Убедитесь, что `makensis.exe` доступен в PATH или в `.build-tools\nsis`. После release-сборки выполните
 
 ```powershell
 .\package-windows.ps1

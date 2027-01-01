@@ -1136,6 +1136,35 @@ const QUOTE_RAIL: i8 = 4;
 const QUOTE_GAP: i8 = 8;
 
 impl Formatted {
+	/// Respect the same spoiler and code boundaries as the rendered message.
+	pub(super) fn speech_text(&self) -> String {
+		if self.limited {
+			return String::new();
+		}
+		let mut out = String::new();
+		let mut previous = None;
+		for (text, style) in &self.spans {
+			let hidden = if style.spoiler.is_some() {
+				Some(" спойлер ")
+			} else if style.code || style.block.is_some() {
+				Some(" код ")
+			} else if style.link.is_some() {
+				Some(" ссылка ")
+			} else {
+				None
+			};
+			if let Some(label) = hidden {
+				if previous != hidden {
+					out.push_str(label);
+				}
+			} else {
+				out.push_str(text);
+			}
+			previous = hidden;
+		}
+		out
+	}
+
 	#[cfg(all(debug_assertions, feature = "demo"))]
 	pub fn debug_quote_regressions() {
 		for source in [

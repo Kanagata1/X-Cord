@@ -8,7 +8,6 @@ use crate::{
 use extensions::Placement;
 use model::{Id, Message, ReactionEmoji, application_commands::Command};
 
-pub(super) const MAX_SPOKEN_CHARS: usize = 4000;
 
 #[derive(Default)]
 pub(super) struct Offer<'a> {

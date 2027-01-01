@@ -37,7 +37,7 @@ pub struct TimelineView {
 	pub(super) post_details_request: Option<Id>,
 	post_details_asked: bool,
 	pub(super) can_speak: bool,
-	pub(super) speak: Option<String>,
+	pub(super) speak: Option<Id>,
 	pub(super) sticker_request: Option<Id>,
 	pub(super) browse_sticker: Option<model::Sticker>,
 	pub(super) component_viewing: Option<(Id, u64)>,
@@ -71,7 +71,9 @@ pub struct TimelineView {
 	applied_hide_server_tags: bool,
 	applied_hide_blocked_messages: bool,
 	applied_hide_ignored_messages: bool,
-	pub(super) compact_messages: bool,
+	pub(super) nova_style: Option<[u8;10]>,
+    applied_nova: Option<(u8,u8,bool,bool)>,
+    pub(super) compact_messages: bool,
 	applied_compact_messages: bool,
 	pub(super) show_avatars_in_compact: bool,
 	applied_show_avatars_in_compact: bool,
@@ -451,6 +453,18 @@ fn layout_key(message: &Message) -> u64 {
 pub(crate) const MESSAGE_LINE: f32 = 22.0;
 
 pub(crate) const COMPACT_AVATAR_SIZE: f32 = 16.0;
+
+// Keep the two sides of a DM within reading distance on ultrawide windows.
+// Scale the reading lane with text size, then apply the user's width setting.
+fn dm_lane(mut available: egui::Rect, percent: u8, text_size: f32, stagger: bool) -> egui::Rect {
+	if stagger {
+		let maximum = (text_size * 72.).max(1024.);
+		let inset = ((available.width() - maximum) * 0.5).max(0.);
+		available.min.x += inset;
+		available.max.x -= inset;
+	}
+	crate::studio::column(available, percent)
+}
 
 pub(crate) fn compact_time_column(ui: &egui::Ui, color: egui::Color32) -> f32 {
 	crate::local_time::widest_clocks()
@@ -2925,7 +2939,15 @@ impl TimelineView {
 		let font_revision = crate::fonts::revision(ui.ctx());
 		let scale = ui.ctx().pixels_per_point();
 		let width_changed = (self.width - width).abs() > 1.0;
-		let content_dimensions_changed = self.text_size != text_size
+		let pulse=crate::kinetic::observe(ui,state);
+        let chat_style=crate::studio::look(self.nova_style);
+        let themed_conversation=state.selected.and_then(|id|state.channel(id)).is_some_and(|c|c.guild.is_none() || chat_style[9]!=0);
+        let nova_chat = themed_conversation && !self.compact_messages;
+        let stagger = nova_chat && crate::scene::active() && crate::deck::stagger(crate::spectrum::get().align_own) && width>560.
+            && state.selected.and_then(|id|state.channel(id)).is_some_and(|c|c.guild.is_none());
+        let dims=nova_chat.then_some((chat_style[2],chat_style[3],stagger,stagger&&(crate::scene::state()[6]==1 || crate::deck::mode()==2)));
+        let content_dimensions_changed = self.text_size != text_size
+            || self.applied_nova!=dims
 			|| self.font_revision != font_revision
 			|| self.scale != scale
 			|| self.hide_media_links != self.applied_hide_media_links
@@ -2942,7 +2964,8 @@ impl TimelineView {
 		self.applied_hide_media_links = self.hide_media_links;
 		self.applied_hide_blocked_messages = self.hide_blocked_messages;
 		self.applied_hide_ignored_messages = self.hide_ignored_messages;
-		self.applied_compact_messages = self.compact_messages;
+		self.applied_nova=dims;
+        self.applied_compact_messages = self.compact_messages;
 		self.applied_show_avatars_in_compact = self.show_avatars_in_compact;
 		self.applied_hide_server_tags = self.hide_server_tags;
 		self.applied_spoiler_media_style = self.spoiler_media_style;
@@ -3130,7 +3153,9 @@ impl TimelineView {
 						};
 					}
 					let height = match self.heights.get(&m.id) {
-						Some((old_key, height)) if *old_key == key => *height,
+						// A preserved deletion changes the ink on a plain message. Keep
+                        // its measured height as the estimate until it is visible again.
+                        Some((old_key, height)) if *old_key == key || (row.deleted && *old_key == key ^ 1) => *height,
 						Some(_) => {
 							stale_heights.push(m.id);
 							estimate
@@ -3260,7 +3285,18 @@ impl TimelineView {
 			}));
 		}
 		let area = ui.available_rect_before_wrap().intersect(ui.clip_rect());
-		let selection_scroll = crate::select::edge_scroll(ui, area);
+		// Compact messages change row metrics, not the selected scene.
+        if themed_conversation {
+            if crate::scene::active() {
+                crate::scene::wall(ui, area);
+            } else {
+                if nova_chat {
+                    crate::studio::wall(ui, area, chat_style[3]);
+                }
+                crate::scene::particles(ui, area);
+            }
+        }
+        let selection_scroll = crate::select::edge_scroll(ui, area);
 		let autoscroll_delta =
 			session.bind(ui, ui.scope_id().with(("timeline", state.selected)), area)
 				+ selection_scroll;
@@ -3778,12 +3814,63 @@ impl TimelineView {
 					// A double-click away from text, links and media uses the selected reaction preset.
 					let mut double_click = None;
 					// Join and boost notices get a little air so a run of them stays readable.
-					let notice_air = if compact_notice { 3 } else { 0 };
-					let row = egui::Frame::NONE
+					let nova_dm = nova_chat && !compact_notice && !is_starter && ui.available_width() > 280.;
+					let own = nova_dm && state.user.as_ref().is_some_and(|u| u.id == message.author.id);
+					// Keep the bubble when hovered, mentioned, replying or jumping to a message.
+					// Tinting its own layer preserves text contrast over bright wallpapers.
+					let highlight = if nova_dm {
+						ui.painter().add(egui::Shape::Noop)
+					} else {
+						background
+					};
+					let mut nova_ui = nova_dm.then(|| {
+						let mut bounds = dm_lane(ui.available_rect_before_wrap(), chat_style[3], text_size, stagger);
+						if stagger && bounds.width() > 500. {
+							let mut shift = (bounds.width() * 0.32).min(bounds.width() - 380.);
+							if own
+								&& (crate::scene::state()[6] == 1 || crate::deck::mode() == 2)
+								&& message.kind == 0
+								&& message.content.len() < 256
+								&& alternative.is_none()
+								&& message.reply_to.is_none()
+								&& message.interaction.is_none()
+								&& message.attachments.is_empty()
+								&& message.embeds.is_empty()
+								&& message.poll.is_none()
+								&& message.components.is_empty()
+								&& message.sticker_items.is_empty()
+							{
+								let size = ui.painter().layout_no_wrap(
+									message.content.clone(),
+									egui::TextStyle::Body.resolve(ui.style()),
+									colors.text,
+								);
+								let min_width = if self.username_display == model::UsernameDisplay::Beside
+									|| self.show_device_indicator {
+									348.
+								} else {
+									276.
+								};
+								shift = shift.max(bounds.width() - (size.size().x + 120.).max(min_width));
+							}
+							if own {
+								bounds.min.x += shift;
+							} else {
+								bounds.max.x -= shift;
+							}
+						}
+						ui.new_child(
+							egui::UiBuilder::new()
+								.max_rect(bounds)
+								.layout(egui::Layout::top_down(egui::Align::Min)),
+						)
+					});
+                    let notice_air = if nova_dm { chat_style[2] as i8 } else if compact_notice { 3 } else { 0 };
+                    let row = egui::Frame::NONE
 						.inner_margin(egui::Margin {
 							left: 16,
-							right: 16,
-							top: notice_air
+                            right: 16,
+                            top: notice_air
 								+ if self.compact_messages {
 									3
 								} else if compact {
@@ -3793,7 +3880,8 @@ impl TimelineView {
 								},
 							bottom: 1 + notice_air,
 						})
-						.show(ui, |ui| {
+						.show(nova_ui.as_mut().unwrap_or(ui), |ui| {
+                            if nova_dm {ui.set_width(ui.available_width());}
 							let mut surface =
 								crate::select::Surface::new(ui, "row").ordered(id.0, 2);
 							ui.spacing_mut().item_spacing =
@@ -4386,10 +4474,16 @@ impl TimelineView {
 												ui.spacing_mut().item_spacing.x = 8.0;
 												// The name truncates first; the tag goes when even a short
 												// name, the tag and the time cannot share the row.
+												// Day dividers already carry the full date in styled conversations.
+												let time_text = if nova_dm {
+													crate::local_time::clock(time)
+												} else {
+													crate::local_time::header(time)
+												};
 												let time_width = ui
 													.painter()
 													.layout_no_wrap(
-														crate::local_time::header(time),
+														time_text.clone(),
 														egui::FontId::proportional(12.0),
 														colors.muted,
 													)
@@ -4547,18 +4641,16 @@ impl TimelineView {
 														self.alternative_toggle = Some(id);
 													}
 												}
-												let time = ui
-													.label(
-														RichText::new(crate::local_time::header(
-															time,
-														))
-														.size(12.0)
-														.color(colors.muted),
-													)
-													.on_hover_text_with(|| {
-														crate::local_time::full(time)
-													});
-												surface.exclude(time.rect);
+												let label = ui.label(
+													RichText::new(time_text).size(12.0).color(colors.muted),
+												);
+												// The eager tooltip also provides the full date to screen readers.
+												let label = if nova_dm && ui.ctx().has_accesskit_node(label.id) {
+													label.on_hover_text(crate::local_time::full(time))
+												} else {
+													label.on_hover_text_with(|| crate::local_time::full(time))
+												};
+												surface.exclude(label.rect);
 											},
 										);
 									}
@@ -5401,11 +5493,29 @@ impl TimelineView {
 							surface.cover(cover);
 							surface.finish(ui);
 						});
+                    if nova_dm {ui.advance_cursor_after_rect(row.response.rect);}
 					if is_starter {
 						starter_rule(ui);
 						return;
 					}
 					let rect = row.response.rect;
+					let scene = nova_dm && crate::scene::active();
+					let card = if scene && !(own && stagger) {
+						crate::scene::card_rect(ui, rect, background.0)
+					} else {
+						rect
+					};
+					crate::kinetic::arrival(ui, card, pulse, message.id);
+					let (mark_rect, mark_radius) = if scene && crate::scene::state()[6] != 0 {
+						ui.painter().set(background, crate::scene::bubble(ui, card, own, chat_style));
+						let style = crate::scene::state();
+						(card.shrink2(egui::vec2(7., 2.)), if style[6] == 2 { 3 } else { style[7] })
+					} else if nova_dm {
+						ui.painter().set(background, crate::studio::message_shape(ui, rect, chat_style, own));
+						(rect.shrink2(egui::vec2(5., 2.)), chat_style[1])
+					} else {
+						(rect, 0)
+					};
 					// A group start's toolbar rises into the gap above it but stops short of the
 					// previous message, as in Discord.
 					let toolbar_top = rect.top() - if compact { 10.0 } else { 12.0 };
@@ -5470,10 +5580,10 @@ impl TimelineView {
 					};
 					if let Some(mark) = marked {
 						ui.painter().set(
-							background,
+							highlight,
 							egui::Shape::rect_filled(
-								rect,
-								0.0,
+								mark_rect,
+								mark_radius,
 								crate::design::row_highlight(ui, mark, 0.10),
 							),
 						);
@@ -5568,14 +5678,14 @@ impl TimelineView {
 						|| retained
 					{
 						ui.painter().set(
-							background,
+							highlight,
 							egui::Shape::rect_filled(
-								rect,
-								0.0,
+								mark_rect,
+								mark_radius,
 								if let Some(mark) = marked {
 									crate::design::row_highlight(ui, mark, 0.16)
 								} else {
-									crate::design::row_highlight(ui, colors.hover, 0.7)
+									crate::design::row_highlight(ui, colors.hover, if nova_dm { 0.28 } else { 0.7 })
 								},
 							),
 						);
@@ -6030,7 +6140,7 @@ impl TimelineView {
 									pin: (can_pin, state.is_pinned(message.channel, id)),
 									can_mark_read,
 									can_mark_unread,
-									can_speak: self.can_speak && translate,
+									can_speak: self.can_speak && crate::reader::eligible(state,message),
 									commands: state
 										.application_commands
 										.commands
@@ -6082,12 +6192,7 @@ impl TimelineView {
 								Some(Choice::MarkRead) => self.mark_read = Some(id),
 								Some(Choice::MarkUnread) => self.mark_unread = Some(id),
 								Some(Choice::Speak) => {
-									self.speak = Some(
-										crate::i18n::message_text(message)
-											.chars()
-											.take(message_menu::MAX_SPOKEN_CHARS)
-											.collect(),
-									);
+									self.speak = Some(message.id);
 								}
 								Some(Choice::ClearEmbeds(true)) => {
 									self.clear_embeds_direct = Some((message.channel, id));
@@ -6118,10 +6223,10 @@ impl TimelineView {
 						|| self.highlighted.is_some_and(|(target, _)| target == id)
 					{
 						ui.painter().set(
-							background,
+							highlight,
 							egui::Shape::rect_filled(
-								rect,
-								0.0,
+								mark_rect,
+								mark_radius,
 								crate::design::row_highlight(ui, colors.accent, 0.25),
 							),
 						);
@@ -10620,6 +10725,19 @@ mod tests {
 		for id in [Id(3), Id(4), Id(5)] {
 			assert!(view.heights[&id].1 < pin_notice);
 		}
+	}
+
+	#[test]
+	fn staggered_dialogs_stay_centered_and_respect_text_and_width_controls() {
+		let rect = |width| egui::Rect::from_min_size(egui::pos2(45., 23.), egui::vec2(width, 420.));
+		let wide = rect(2400.);
+		let lane = dm_lane(wide, 100, 16., true);
+		assert_eq!(lane.center(), wide.center());
+		assert!(lane.width() <= 1200.);
+		assert!(dm_lane(wide, 80, 16., true).width() < lane.width());
+		assert!(dm_lane(wide, 100, 22., true).width() > lane.width());
+		assert_eq!(dm_lane(wide, 100, 16., false), wide);
+		assert_eq!(dm_lane(rect(540.), 100, 16., true), rect(540.));
 	}
 
 	#[test]

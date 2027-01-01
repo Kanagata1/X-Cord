@@ -20,6 +20,16 @@ pub(super) fn reduced(ctx: &Context) -> bool {
 	ctx.global_style().animation_time <= 0.0
 }
 
+pub(super) fn visible_window(ctx: &Context) -> bool {
+	ctx.input(|i| i.viewport().minimized != Some(true) && i.viewport().occluded != Some(true))
+}
+
+// Keep a visible second-monitor chat alive, with a lower idle repaint budget.
+pub(super) fn background_frame(ctx: &Context, millis: u64) {
+	let delay = if ctx.input(|i| i.focused) { millis } else { 83 };
+	ctx.request_repaint_after(std::time::Duration::from_millis(delay));
+}
+
 pub(super) fn time(ctx: &Context, seconds: f32) -> f32 {
 	if reduced(ctx) { 0.0 } else { seconds }
 }

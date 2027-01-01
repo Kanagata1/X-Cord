@@ -493,15 +493,6 @@ impl ThemeEditor {
 							32,
 							"theme-editor-runtime-placeholder-author",
 						);
-						if show_errors && manifest.author.trim().is_empty() {
-							design::notice(
-								ui,
-								design::Level::Error,
-								&crate::i18n::translate(
-									"theme-editor-show-creator-name-is-required",
-								),
-							);
-						}
 					});
 					ui.add_space(20.0);
 					design::section(
@@ -1937,12 +1928,15 @@ mod tests {
 		let mut editor = ThemeEditor::new();
 		assert!(toolbar_click(&ctx, &mut editor, "Background").is_empty());
 		assert_eq!(editor.tab, EditorTab::Background);
-		assert!(toolbar_click(&ctx, &mut editor, "Save and apply").is_empty());
+        // Only the name is required on Basics. New themes have a suggested name.
+        editor.package.manifest.name.clear();
+        assert!(toolbar_click(&ctx, &mut editor, "Save and apply").is_empty());
 		assert_eq!(editor.tab, EditorTab::Basics);
 		assert!(editor.validation_error.is_some());
-		editor.package.manifest.author = "  ".into();
+		editor.package.manifest.name = "  ".into();
 		assert!(toolbar_click(&ctx, &mut editor, "Save and apply").is_empty());
-		editor.package.manifest.author = "Creator".into();
+		editor.package.manifest.name = "Night sky".into();
+        assert!(editor.package.manifest.author.is_empty());
 		assert!(matches!(
 			toolbar_click(&ctx, &mut editor, "Save and apply").as_slice(),
 			[ExtensionRequest::SaveTheme { .. }]

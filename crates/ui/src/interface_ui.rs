@@ -297,6 +297,7 @@ impl MessagingUi {
 		interface: &PluginInterface,
 	) {
 		egui::Panel::bottom("plugin-interface-controls")
+            .exact_size(44.)
 			.show_separator_line(!design::has_window_background(ui))
 			.frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4)))
 			.show(ui, |ui| {

@@ -14,7 +14,113 @@ use std::{
 	time::{Duration, Instant},
 };
 
+const FX_TEXT: &str = "Привет, мир!";
+const FX_KEY_INTERVAL: Duration = Duration::from_millis(65);
+const FX_CAPTURE_DELAY: Duration = Duration::from_millis(110);
+
+// These messages live only in this offline example. Opening another tab must
+// finish the same History request that normally comes back from the gateway.
+type DemoChats = std::collections::BTreeMap<model::Id, Vec<model::Message>>;
+fn sample_dialogs(state: &client_core::State) -> DemoChats {
+	let mut chats = DemoChats::new();
+	let Some(me) = state.user.as_ref() else {
+		return chats;
+	};
+	if !state.demo
+		|| state.selected != Some(model::Id(22))
+		|| state.channel(model::Id(1200)).is_none()
+	{
+		return chats;
+	}
+	chats.insert(model::Id(22), state.timeline.iter().cloned().collect());
+	let lines = [
+		[
+			"Какой вариант обложки оставляем?",
+			"Мне нравится с тёмными полосами.",
+			"Тогда сделаю заголовок крупнее.",
+			"Покажешь вечером?",
+			"Да, сразу после репетиции.",
+		],
+		[
+			"Звук проверим?",
+			"Давай через минуту, подключу наушники.",
+			"Я пока соберу эффекты в саундпаде.",
+			"Есть короткие хлопки?",
+			"Да, нашёл как раз такие.",
+		],
+		[
+			"Куда положить эскизы?",
+			"В папку с проектом.",
+			"Собрала три варианта.",
+			"Посмотрю в перерыв.",
+			"Напиши, какой оставить.",
+		],
+		[
+			"Поиграем после занятий?",
+			"Когда собираемся?",
+			"В семь. Мы с Мишей уже в команде.",
+			"Оставьте место и мне.",
+			"Договорились!",
+		],
+		[
+			"Как тебе новый фон?",
+			"Мне нравится светлый с рельефом.",
+			"А я выбрала градиент.",
+			"Покажешь?",
+			"Да, включу демонстрацию.",
+		],
+		[
+			"Пойдём на выставку?",
+			"А когда она открывается?",
+			"В субботу в полдень.",
+			"Как раз успею.",
+			"Отлично, встретимся у входа.",
+		],
+		[
+			"Ты видел новые значки?",
+			"Да, теперь сразу нахожу микрофон.",
+			"Я ещё подняла контраст.",
+			"Где это меняется?",
+			"В студии, рядом с настройкой кнопок.",
+		],
+	];
+	for (i, lines) in lines.into_iter().enumerate() {
+		let id = model::Id(1200 + i as u64);
+		let Some(dm) = state.channel(id) else {
+			continue;
+		};
+		let (Some(friend), Some(last)) = (dm.recipients.first(), dm.last_message) else {
+			continue;
+		};
+		let messages = lines
+			.into_iter()
+			.enumerate()
+			.map(|(j, line)| {
+				let mut msg = test_support::message(
+					last.0.saturating_sub((4 - j) as u64 * 10_000 * 4_194_304),
+					id,
+				);
+				msg.content = line.into();
+				msg.author = if j % 2 == 0 {
+					friend.clone()
+				} else {
+					me.clone()
+				};
+				msg.reactions = Some(vec![]);
+				msg.attachments.clear();
+				msg.embeds.clear();
+				msg
+			})
+			.collect();
+		chats.insert(id, messages);
+	}
+	chats
+}
+
 struct Preview {
+	#[cfg(not(target_os = "linux"))]
+	system_motion: platform::reduced_motion::ReducedMotion,
+	chats: DemoChats,
 	interactive: bool,
 	smoke: bool,
 	messaging: ui::MessagingUi,
@@ -28,6 +134,11 @@ struct Preview {
 	toolbar_hover: Option<(egui::Pos2, bool)>,
 	click: Option<egui::Pos2>,
 	inputs: u8,
+	fx_shot: bool,
+	sequence: bool,
+	tour_tabs: bool,
+	typed: usize,
+	typed_at: Option<Instant>,
 	close_settings: bool,
 	requested: bool,
 	screenshot: Option<std::sync::mpsc::Receiver<Arc<egui::ColorImage>>>,
@@ -41,7 +152,12 @@ impl eframe::App for Preview {
 		false
 	}
 
-	fn raw_input_hook(&mut self, _: &egui::Context, raw_input: &mut egui::RawInput) {
+	fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+		if self.sequence {
+			// A fixed simulation step keeps motion independent of framebuffer readback.
+			raw_input.time = Some(1. + f64::from(self.frames) / 30.);
+			raw_input.focused = true;
+		}
 		if self.close_settings && self.inputs == 0 {
 			// The Chat settings page shares its route name with the timeline's semantic page.
 			// Close it first so this fixture reaches the conversation.
@@ -82,15 +198,202 @@ impl eframe::App for Preview {
 				modifiers: egui::Modifiers::NONE,
 			});
 		}
+		if !self.interactive
+			&& std::env::args().any(|a| a.starts_with("--workspace="))
+			&& self.toolbar_hover.is_none()
+			&& self.click.is_none()
+			&& !(self.tour_tabs && matches!(self.frames, 34..=38 | 93..=97))
+			&& self.scroll.is_none()
+		{
+			raw_input
+				.events
+				.push(egui::Event::PointerMoved(egui::pos2(-50., -50.)));
+			raw_input.events.push(egui::Event::PointerGone);
+		}
+		// Script a round trip on the two actual buttons in the 1440-point tab demo.
+		// Screenshot callbacks can span multiple UI passes at the same video time.
+		if self.tour_tabs && self.screenshot.is_none() && matches!(self.frames, 35 | 36 | 94 | 95) {
+			let pos = egui::pos2(if self.frames < 90 { 273. } else { 122. }, 136.);
+			raw_input.events.push(egui::Event::PointerMoved(pos));
+			raw_input.events.push(egui::Event::PointerButton {
+				pos,
+				button: egui::PointerButton::Primary,
+				pressed: matches!(self.frames, 35 | 94),
+				modifiers: egui::Modifiers::NONE,
+			});
+		}
+		// Prime the composer one frame ahead. Slow frames must never cause a
+		// burst of queued letters or consume the delay before focus is ready.
+		if self.fx_shot
+			&& self.inputs >= 4
+			&& let Some(ch) = FX_TEXT.chars().nth(self.typed)
+			&& self.messaging.preview_focus_input(ctx)
+			&& self.inputs >= 5
+			&& (if self.sequence {
+				usize::from(self.frames) >= 26 + self.typed * 4
+			} else {
+				self.typed_at.is_none_or(|t| t.elapsed() >= FX_KEY_INTERVAL)
+			}) {
+			raw_input.events.push(egui::Event::Text(ch.to_string()));
+			self.typed += 1;
+			self.typed_at = Some(Instant::now());
+		}
 		self.inputs = self.inputs.saturating_add(1);
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
 		let ctx = ui.ctx().clone();
+		// The interactive preview follows the same motion preference as the desktop.
+		// A recorded tour can explicitly select "Включены" like the studio switch.
+		if self.frames == 0 && !self.interactive && std::env::args().any(|a| a == "--animations") {
+			self.messaging.reduce_motion = model::ReduceMotion::Off;
+		}
+		#[cfg(not(target_os = "linux"))]
+		self.messaging.sync_motion(&ctx, self.system_motion.on());
+		#[cfg(target_os = "linux")]
+		self.messaging.sync_motion(&ctx, false);
+		if self.frames==0 && let Some(n)=std::env::args().find_map(|s|s.strip_prefix("--workspace=").and_then(|v|v.parse::<usize>().ok())){self.messaging.choose_workspace(n,&ctx);}
+        if self.interactive && self.frames==0 && std::env::args().len()==1 {self.messaging.apply_collection(14,&ctx);self.messaging.mio_open=true;self.messaging.studio_tab=5;}
+		let simulate = self.fx_shot
+			&& self.typed >= 9
+			&& self
+				.state
+				.timeline
+				.iter()
+				.next_back()
+				.is_some_and(|m| m.id.0 == 1399180000000000000 + 27 * 60000 * 4194304);
+		if (simulate || (self.interactive && ctx.input(|i| i.key_pressed(egui::Key::F8))))
+			&& let Some(channel) = self.state.selected.filter(|c| self.chats.contains_key(c))
+		{
+			let id = self
+				.state
+				.timeline
+				.iter()
+				.next_back()
+				.map(|m| m.id.0)
+				.unwrap_or(1399180000000000000)
+				+ 60000 * 4194304;
+			let mut msg = test_support::message(id, channel);
+			msg.content = "Это тестовое входящее сообщение ✨".into();
+			msg.attachments.clear();
+			msg.embeds.clear();
+			if let Some(friend) = self
+				.state
+				.channel(channel)
+				.and_then(|c| c.recipients.first())
+			{
+				msg.author = friend.clone();
+			}
+			if let Some(log) = self.chats.get_mut(&channel) {
+				if log.len() >= 48 {
+					log.remove(0);
+				}
+				log.push(msg.clone());
+			}
+			self.state.apply(client_core::Envelope {
+				generation: self.state.generation,
+				event: client_core::Event::Message(msg),
+			});
+			self.messaging
+				.incoming_readout(&ctx, &self.state, model::Id(id));
+		}
+		if self.frames == 0 {
+			if let Some(n) = std::env::args().find_map(|s| {
+				s.strip_prefix("--scene=")
+					.and_then(|v| v.parse::<u8>().ok())
+			}) {
+				self.messaging.scene =
+					Some([n, 60, if n == 2 { 2 } else { 1 }, 55, 47, 1, 1, 18, 1, 1, 1]);
+			}
+			if let Some(n) = std::env::args().find_map(|s| {
+				s.strip_prefix("--collection=")
+					.and_then(|v| v.parse::<u8>().ok())
+			}) {
+				self.messaging.apply_collection(n, &ctx);
+			}
+			if std::env::args().any(|a| a == "--welcome") {
+				self.messaging.setup_pending = true;
+			}
+			if std::env::args().any(|a| a == "--show-collection") {
+				self.messaging.studio_tab = 5;
+			}
+			if std::env::args().any(|a| a == "--scenes") {
+				self.messaging.studio_tab = 4;
+			}
+		}
+		if self.frames == 0 {
+			if let Some(n) = std::env::args()
+				.find_map(|s| s.strip_prefix("--deck=").and_then(|v| v.parse::<u8>().ok()))
+			{
+				self.messaging.apply_deck(n);
+			}
+			if std::env::args().any(|a| a == "--gesture") {
+				self.messaging.preview_gesture();
+			}
+			if std::env::args().any(|a| a == "--controls") {
+				self.messaging.studio_tab = 6;
+			}
+			if std::env::args().any(|a| a == "--icon-settings") {
+				self.messaging.studio_tab = 2;
+			}
+			if std::env::args().any(|a| a == "--share-preview") {
+				self.messaging.preview_share(&ctx, &mut self.state);
+			}
+		}
+		if self.frames == 0 && self.fx_shot {
+			self.messaging.kinetic = Some([2, 2, 1, 3, 7, 85, 3]);
+		}
+		self.messaging.sync_workspace_style();
 		ui::design::paint_backdrop(&ctx);
 		// Only synthetic fixtures execute these commands; no service adapters exist here.
 		for command in self.messaging.show(ui, &mut self.state) {
 			let event = match command {
+				client_core::Command::History {
+					channel,
+					request,
+					before,
+					after,
+				} if self.chats.contains_key(&channel) => {
+					let messages = if before.is_some() || after.is_some() {
+						Vec::new()
+					} else {
+						self.chats[&channel].iter().rev().cloned().collect()
+					};
+					client_core::Event::History {
+						channel,
+						request,
+						older: before.is_some(),
+						messages,
+					}
+				}
+				client_core::Command::Send {
+					channel,
+					content,
+					nonce,
+					sticker: None,
+					reply: None,
+				} if self.chats.contains_key(&channel) => {
+					let Some(me) = self.state.user.as_ref() else {
+						continue;
+					};
+					let log = self.chats.get_mut(&channel).unwrap();
+					let id = log.last().map(|m| m.id.0).unwrap_or_default() + 60000 * 4194304;
+					let mut msg = test_support::message(id, channel);
+					msg.author = me.clone();
+					msg.nonce = Some(nonce.clone());
+					msg.content = content;
+					msg.attachments.clear();
+					msg.embeds.clear();
+					msg.reactions = Some(vec![]);
+					if log.len() >= 48 {
+						log.remove(0);
+					}
+					log.push(msg.clone());
+					client_core::Event::SendResult {
+						nonce,
+						result: Ok(msg),
+					}
+				}
 				client_core::Command::ApplicationCommands {
 					channel,
 					guild,
@@ -396,8 +699,13 @@ impl eframe::App for Preview {
 				ui::design::apply(&ctx);
 			}
 		}
-		if self.interactive {
-			return;
+		if self.frames==0 && std::env::args().any(|a|a=="--soundpad"){ self.messaging.pad.open=true; }
+        if self.messaging.pad.open { self.messaging.pad.demo(&ctx); }
+        if self.interactive && std::env::args().len()==1 {ui::intro_fx::show(&ctx,true);}
+        if std::env::args().any(|a|a=="--intro-shot"){ui::intro_fx::preview(&ctx,0.53);}
+        if self.interactive {
+            self.frames=self.frames.saturating_add(1);
+            return;
 		}
 		if self.smoke {
 			self.frames += 1;
@@ -405,6 +713,51 @@ impl eframe::App for Preview {
 				self.saved.store(true, Ordering::Release);
 				println!("Offline UI smoke run completed; no screenshot captured.");
 				ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+			}
+			ctx.request_repaint();
+			return;
+		}
+		if self.sequence {
+			// Only the synthetic demo viewport is exported. There is no desktop capture.
+			if self.started.elapsed() > Duration::from_secs(90) {
+				ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+				return;
+			}
+			if self.frames < 8 {
+				self.frames += 1;
+			} else if let Some(rx) = &self.screenshot {
+				if let Ok(image) = rx.try_recv() {
+					let file = self.output.join(format!("{:03}.png", self.frames - 8));
+					let [w, h] = image.resolution();
+					let pixels: Vec<u8> = image
+						.pixels()
+						.iter()
+						.flat_map(|p| p.to_srgba_unmultiplied())
+						.collect();
+					if let Err(e) = image::save_buffer(
+						file,
+						&pixels,
+						w as u32,
+						h as u32,
+						image::ColorType::Rgba8,
+					) {
+						eprintln!("Failed to save demo frame: {e}");
+						ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+						return;
+					}
+					self.screenshot = None;
+					self.frames += 1;
+					if self.frames == 128 {
+						self.saved.store(true, Ordering::Release);
+						ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+					}
+				}
+			} else {
+				let (tx, rx) = std::sync::mpsc::sync_channel(1);
+				self.screenshot = Some(rx);
+				ctx.request_screenshot(move |img| {
+					let _ = tx.try_send(img);
+				});
 			}
 			ctx.request_repaint();
 			return;
@@ -464,8 +817,34 @@ impl eframe::App for Preview {
 			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
 			return;
 		}
+		if !self.messaging.appearance_ready && std::env::args().any(|arg| arg == "--welcome") {
+			self.messaging.appearance_welcome(&ctx);
+		}
 		self.frames = self.frames.saturating_add(1);
-		if self.frames >= 5 && self.started.elapsed() >= Duration::from_secs(1) && !self.requested {
+		if !self.fx_shot && std::env::args().any(|arg| arg=="--measure-ui") {
+			let id = egui::Id::unique("profile-preview-timing");
+			if self.frames == 8 {
+				ctx.data_mut(|d| d.insert_temp(id, std::time::Instant::now()));
+			}
+			if self.frames < 128 {
+				ctx.request_repaint();
+				return;
+			}
+			if self.frames == 128 && let Some(start) = ctx.data(|d| d.get_temp::<std::time::Instant>(id)) {
+				eprintln!("120 preview passes in {:.3}s",start.elapsed().as_secs_f64());
+			}
+		}
+		let ready = if self.fx_shot {
+			self.typed == FX_TEXT.chars().count()
+				&& self.typed_at.is_some_and(|t| t.elapsed() >= FX_CAPTURE_DELAY)
+		} else {
+			self.frames >= 5 && self.started.elapsed() >= Duration::from_secs(1)
+		};
+		if self.fx_shot && !ready {
+			ctx.request_repaint();
+			return;
+		}
+		if ready && !self.requested {
 			self.requested = true;
 			let (send, receive) = std::sync::mpsc::sync_channel(1);
 			self.screenshot = Some(receive);
@@ -1113,7 +1492,10 @@ fn channel_settings(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-	let args: Vec<_> = std::env::args().skip(1).collect();
+	let mut args: Vec<_> = std::env::args().skip(1).collect();
+    if args.is_empty() && std::env::current_exe()?.file_stem().is_some_and(|x|x=="X-Cord-Playground"){
+        args="--demo --interactive --page=dm-intro --nova --busy-chat --width=1440 --height=860".split_whitespace().map(String::from).collect();
+    }
 	let value = |prefix: &str| args.iter().find_map(|arg| arg.strip_prefix(prefix));
 	if !args.iter().any(|arg| arg == "--demo") {
 		return Err("Usage: profile_preview --demo [--output=PATH.png | --smoke | --interactive] [--page=stickers|slash-commands|slash-command-search|slash-command-options|stage-channel|profile|markdown|embeds|channel-links|channel-link-replies|profile-card|collectibles|member-tags|dm-tags|account|appearance|storage|updates|general|chat|language|notifications|keybinds|extensions|server|server-engagement|server-safety|server-emoji|server-stickers|server-members|server-roles|server-invites|server-integrations|server-audit-log] [--command=help|weather] [--themes] [--extension=ID] [--thumbnail] [--proxy-artwork] [--width=1120] [--height=760] [--scroll=PIXELS] [--toolbar-hover=normal|shift] [--close-settings] [--name-colors] [--voice-roles] [--keybinds-custom] [--keybinds-side] [--light] [--toasts] [--compact] [--transparency=0..100]".into());
@@ -1125,6 +1507,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 			.or((smoke || interactive).then_some(""))
 			.ok_or("Missing --output=PATH.png")?,
 	);
+	let sequence = !interactive && !smoke && args.iter().any(|a| a == "--motion-frames");
+	let tour_tabs = sequence && args.iter().any(|a| a == "--tour-tabs");
+	if sequence { std::fs::create_dir(&output)?; }
 	let mut page = value("--page=").unwrap_or("profile").to_owned();
 	if !matches!(
 		page.as_str(),
@@ -1262,7 +1647,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let saved = Arc::new(AtomicBool::new(false));
 	let completed = saved.clone();
 	eframe::run_native(
-		"Serein · offline profile preview",
+		"X-Cord · Демонстрация интерфейса",
 		eframe::NativeOptions {
 			viewport: egui::ViewportBuilder::default()
 				.with_inner_size([width, height])
@@ -1443,7 +1828,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				state.gateway_connected = true;
 				state.auth = client_core::auth::AuthState::Authenticated;
 				if let Some(client_core::Command::History { request, .. }) = state.select(channel) {
-					let messages = (0..4u64)
+					if args.iter().any(|a|a=="--busy-chat"){
+                        state.drafts.insert(model::Id(1202), "Уже почти готово".into());
+                        if let Some(user)=state.user.as_mut(){user.name="Саша".into();}
+                        if let Some(dm)=state.channels.iter_mut().find(|c|c.id==channel){
+                            dm.name="Алексей".into();dm.last_message=Some(model::Id(1399180000000000000));
+                            if let Some(friend)=dm.recipients.first_mut(){friend.name="Алексей".into();}
+                            let example=dm.clone();
+                            for (i,name) in ["Мира","Ян","Валерия","Марк","София","Миша","Арина"].into_iter().enumerate(){
+                                let mut next=example.clone();
+                                next.id=model::Id(1200+i as u64);
+                                next.name=name.into();
+                                next.last_message=Some(model::Id(1399150000000000000-i as u64*300000000000));
+                                if let Some(friend)=next.recipients.first_mut(){friend.primary_guild=None;friend.name=name.into();friend.id=model::Id(2300+i as u64);}
+                                state.channels.push(next);
+                            }
+                        }
+                    }
+                    let messages = (0..if args.iter().any(|a|a=="--busy-chat"){28u64}else{4u64})
 						.rev()
 						.map(|n| {
 							let mut message =
@@ -1453,10 +1855,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 								"Synthetic hello",
 								"How was the trip?",
 								"Great, thanks",
-							][n as usize]
+							][n as usize%4]
 								.into();
-							message.attachments.clear();
-							message.embeds.clear();
+							if args.iter().any(|a|a=="--nova") {
+                                message.content=["Ты на связи? Покажу новый интерфейс.","Да, включай демку!","Смотри, теперь можно рисовать прямо поверх видео.","Класс! Давай ещё проверим саундпад."][n as usize%4].into();
+                                if args.iter().any(|a|a=="--busy-chat"){
+                                    message.content=["Ты во сколько освободишься?","Минут через десять, заканчиваю монтаж.","Окей. Я пока скину в чат список правок, чтобы ничего не потерять.","Жду!","В начале оставим общий план, в конце — крупный. А между ними можно попробовать переход по движению. Как думаешь?","Попробую оба варианта, посмотришь на демонстрации.","Да, давай. И проверь, пожалуйста, что вторая дорожка не перекрывает голос.","Уже поправил.","Включай экран, я на связи.","Секунду, открываю проект."][n as usize%10].into();
+                                    message.id=model::Id(1399180000000000000+n*60000*4194304);
+                                }
+                                if n%2==1 {message.author=state.user.clone().unwrap();}
+                                else if let Some(user)=state.channel(channel).and_then(|c|c.recipients.first()){message.author=user.clone();}
+                            }
+                            message.attachments.clear();
+                            message.embeds.clear();
 							message.reactions = Some(vec![]);
 							message
 						})
@@ -1588,6 +1999,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				let _ = state.select(model::Id(38));
 			}
 			let mut messaging = ui::MessagingUi::default();
+            messaging.mio_open=args.iter().any(|a|a=="--mio");
+            if args.iter().any(|a|a=="--mio-settings"){
+                messaging.open_mio_settings();
+                messaging.mio_settings=Some([1,72,4,0,1]);
+            }
+            messaging.studio_open=args.iter().any(|a|a=="--studio");
+            if args.iter().any(|a|a=="--effects"){messaging.studio_tab=3;}
+            if page == "dm-intro" && args.iter().any(|arg| arg == "--active-call") {
+				if args.iter().any(|a|a=="--nova"){state.voice=test_support::call_demo_state().voice;}else{state = test_support::call_demo_state();}
+				messaging.voice_available = true;
+				if args.iter().any(|arg| arg.starts_with("--icons=")) {
+					state.drafts.insert(model::Id(22), "Как тебе новые кнопки?".into());
+				}
+			}
 			if page == "dm-intro" && args.iter().any(|arg| arg == "--existing-call") {
 				state.demo = false;
 				state.gateway_connected = true;
@@ -2020,6 +2445,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				server_profiles.insert(guild, profile.clone());
 			}
 			Ok(Box::new(Preview {
+				#[cfg(not(target_os = "linux"))]
+				system_motion: Default::default(),
+				chats: sample_dialogs(&state),
 				interactive,
 				smoke,
 				messaging,
@@ -2033,6 +2461,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				toolbar_hover,
 				click,
 				inputs: 0,
+				fx_shot: !interactive && !smoke && args.iter().any(|a| a == "--fx-shot"),
+				sequence,
+				tour_tabs,
+				typed: 0,
+				typed_at: None,
 				close_settings,
 				requested: false,
 				screenshot: None,

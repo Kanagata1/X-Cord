@@ -1,3 +1,51 @@
+/// Four-stop wallpaper and message colors. Positions are stored as percentages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Spectrum {
+    pub stops: [[u8; 3]; 4],
+    pub direction: u8,
+    pub flow: u8,
+    pub pattern: u8,
+    pub edge: u8,
+    pub tint: u8,
+    pub density: u8,
+    pub align_own: bool,
+}
+impl Default for Spectrum {
+    fn default() -> Self {
+        Self {
+            stops: [[74, 221, 255], [101, 67, 254], [252, 65, 162], [255, 190, 65]],
+            direction: 0, flow: 32, pattern: 0, edge: 30, tint: 22, density: 80, align_own: false,
+        }
+    }
+}
+
+/// A local override never changes the contact's appearance or account settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ChannelLook {
+    pub owner: Id,
+    pub channel: Id,
+    pub scene: [u8; 11],
+    pub spectrum: Spectrum,
+}
+
+/// A local visual preset. Excludes accounts, messages and voice configuration.
+#[derive(Debug,Clone,Copy,PartialEq,Eq,Default,serde::Serialize,serde::Deserialize)]
+#[serde(default)]
+pub struct SavedAppearance {
+    pub scene: [u8;11],
+    pub spectrum: Spectrum,
+    pub style: [u8;8],
+    pub chat: [u8;10],
+    pub kinetic: Option<[u8;7]>,
+    pub accent: Option<[u8;3]>,
+    pub optics: Option<[u8;14]>,
+    pub glass: Option<[u8;11]>,
+    pub flags: u8,
+    pub focus: bool,
+    pub mode: u8,
+}
+
 pub mod account;
 pub mod application_commands;
 mod image_sharing;

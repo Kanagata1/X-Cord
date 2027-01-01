@@ -2308,8 +2308,24 @@ impl Avatars {
 		demo: bool,
 	) {
 		if ui.is_rect_visible(rect) {
-			self.clock += 1;
-			let avatar = user
+			if size>=26. && crate::scene::active() && crate::scene::state()[10]!=0 {
+                let t=crate::scene::tone();
+                ui.painter().circle_stroke(rect.center(),size*0.5+1.6,(1.4,crate::design::mix(t,crate::design::palette(ui).accent,((user.id.0%7) as f32)*0.13)));
+            }
+            #[cfg(feature="demo")]
+            if demo && let Some(n)=["Саша","Алексей","Мира","Ян","Валерия","Марк","София","Миша","Арина"].iter().position(|name|*name==user.name) {
+                let key=egui::Id::unique("demo-people");
+                let t=ui.data(|d|d.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(||{
+                    let img=image::load_from_memory(include_bytes!("../../../assets/xcord/people.png")).unwrap().into_rgba8();
+                    let t=ui.ctx().load_texture("demo-people",egui::ColorImage::from_rgba_unmultiplied([img.width() as usize,img.height() as usize],&img),egui::TextureOptions::LINEAR);
+                    ui.data_mut(|d|d.insert_temp(key,t.clone()));t
+                });
+                let uv=egui::Rect::from_min_size(egui::pos2((n%3)as f32/3.,(n/3)as f32/3.),egui::Vec2::splat(1./3.)).shrink(0.002);
+                egui::Image::new(&t).uv(uv).corner_radius((size*0.5).ceil() as u8).paint_at(ui,rect);
+                return;
+            }
+            self.clock += 1;
+            let avatar = user
 				.avatar
 				.as_deref()
 				.filter(|hash| model::valid_avatar_hash(hash));
